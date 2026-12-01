@@ -13,7 +13,7 @@ import csv
 
 from django.http import HttpResponse
 
-from apps.alertas.models import AcaoResposta
+from apps.alertas.models import AcaoResposta, Alerta
 from apps.painel.saude import saude_dos_dados
 from apps.painel.situacao import resumo_geral, situacao_por_distrito
 from apps.fontes import painel_chuva
@@ -77,10 +77,133 @@ def dashboard(request):
         em_andamento = AcaoResposta.objects.filter(status=AcaoResposta.Status.ANDAMENTO)
         contexto["acoes_andamento"] = em_andamento.count()
         contexto["equipes_mobilizadas"] = em_andamento.values("equipe").distinct().count()
+        contexto["alertas_status"] = {
+            s.value: Alerta.objects.filter(status=s).count()
+            for s in (Alerta.Status.ABERTO, Alerta.Status.MONITORANDO)
+        }
     except Exception:  # noqa: BLE001 - o dashboard nunca cai por causa do PostgreSQL
         logger.exception("Falha ao consultar o PostgreSQL para o dashboard")
 
+    _enriquecer_dashboard(contexto)
     return render(request, "painel/dashboard.html", contexto)
+
+
+# ─── Apoio à leitura do dashboard ─────────────────────────────────────────────
+# Tudo abaixo só reorganiza dados que o dashboard já tem (ou leituras baratas do
+# gold) para que alguém que não conhece os limiares entenda a tela de relance.
+
+ESCALA_CHUVA = [(0, "Seco"), (limiares.CLASSES_CHUVA[0][0], "Muito fraca"), (limiares.CHUVA_FRACA, "Fraca"),
+                (limiares.CHUVA_MODERADA, "Moderada"), (limiares.CHUVA_FORTE, "Forte"),
+                (limiares.CHUVA_MUITO_FORTE, "Muito forte")]
+
+
+def posicao_na_escala(mm):
+    """Posição (0-100 %) de `mm` numa régua com as 6 classes de chuva em faixas iguais.
+
+    Faixas iguais (e não proporcionais aos mm) para que "seco" e "muito fraca"
+    não sumam ao lado de "muito forte", que vai até o infinito.
+    """
+    if mm is None:
+        return None
+    n = len(ESCALA_CHUVA)
+    for i, (inicio, _) in enumerate(ESCALA_CHUVA):
+        fim = ESCALA_CHUVA[i + 1][0] if i + 1 < n else inicio * 2
+        if mm < fim or i == n - 1:
+            fracao = min(max((mm - inicio) / (fim - inicio), 0), 1)
+            return round((i + fracao) / n * 100, 1)
+
+
+def _posicao_mare(mare):
+    """Onde a próxima maré cheia e o limiar de "maré alta" caem entre a menor e a maior maré prevista."""
+    niveis = [d["nivel_m"] for d in mare.get("_serie", []) if d.get("nivel_m") is not None]
+    if not niveis:
+        return None
+    baixo, alto = min(niveis + [mare["limiar_alta"]]), max(niveis + [mare["limiar_alta"]])
+    faixa = (alto - baixo) or 1
+    pos = lambda v: round((v - baixo) / faixa * 100, 1)
+    return {"nivel": pos(mare["proxima_nivel"]), "limiar": pos(mare["limiar_alta"]),
+            "min": round(baixo, 2), "max": round(alto, 2)}
+
+
+def _enriquecer_dashboard(contexto):
+    from datetime import date
+
+    meteo, mare, arbo = contexto.get("meteo"), contexto.get("mare"), contexto.get("arboviroses")
+    contexto["escala_chuva"] = [nome for _, nome in ESCALA_CHUVA]
+    if meteo:
+        meteo["chuva_24h_pos"] = posicao_na_escala(meteo.get("chuva_24h"))
+        meteo["previsao_24h_pos"] = posicao_na_escala(meteo.get("previsao_24h"))
+    if mare:
+        mare["escala"] = _posicao_mare(mare)
+    if arbo and arbo.get("ano_anterior"):
+        arbo["variacao_pct"] = round(100 * (arbo["estimados"] - arbo["ano_anterior"]) / arbo["ano_anterior"])
+
+    situacao = contexto.get("situacao") or []
+    contagem = {n: sum(1 for d in situacao if d["nivel"] == n) for n in ("ALTO", "MÉDIO", "NORMAL", "SEM DADO")}
+    contexto["contagem_niveis"] = [
+        {"nivel": n, "rotulo": r, "qtd": contagem[n], "pct": round(100 * contagem[n] / len(situacao), 2) if situacao else 0}
+        for n, r in (("ALTO", "Risco alto"), ("MÉDIO", "Atenção"), ("NORMAL", "Normal"), ("SEM DADO", "Sem dado"))
+    ]
+
+    painel = {
+        "limiares": {"moderada": limiares.CHUVA_MODERADA, "forte": limiares.CHUVA_FORTE,
+                     "muito_forte": limiares.CHUVA_MUITO_FORTE, "solo_encharcado": limiares.SOLO_ENCHARCADO_MM},
+        "chuva_diaria": contexto.get("chuva_diaria"),
+        "proximas_48h": contexto.get("proximas_48h"),
+        "distritos": [],
+        "arbo_semanas": None,
+        "arbo_por_doenca": (arbo or {}).get("por_doenca"),
+        "sazonalidade": None,
+        "demanda": None,
+    }
+
+    extras_demanda, extras_sazonal = {}, {}
+    try:
+        demanda = _demanda_da_semana()
+        if demanda:
+            contexto["demanda"] = demanda
+            painel["demanda"] = {
+                "inicio": demanda["inicio"], "fim": demanda["fim"], "demonstracao": demanda["demonstracao"],
+                "distritos": [{"nome": d["distrito"], "previsto": d.get("previsto"), "normal": d.get("normal"),
+                               "variacao_pct": d.get("variacao_pct")} for d in demanda["distritos"]]}
+            extras_demanda = {d["distrito"]: d for d in demanda["distritos"]}
+    except PyMongoError:
+        logger.exception("Falha ao ler a previsão de demanda para o dashboard")
+    try:
+        from apps.fontes.repositorios import calendario as repo_calendario
+        mes_atual = date.today().month
+        por_mes = repo_calendario.por_mes()
+        if por_mes:
+            cidade = [0.0] * 12
+            for m in por_mes:
+                cidade[m["mes"] - 1] += m.get("media_dia") or 0
+                if m["mes"] == mes_atual:
+                    extras_sazonal[m["distrito"]] = m
+            painel["sazonalidade"] = {"meses": MESES_CURTOS, "valores": [round(v, 1) for v in cidade],
+                                      "mes_atual": mes_atual}
+            media = sum(cidade) / 12
+            contexto["sazonal_mes"] = {"nome": MESES_CURTOS[mes_atual - 1],
+                                       "indice": round(cidade[mes_atual - 1] / media, 2) if media else None}
+    except PyMongoError:
+        logger.exception("Falha ao ler o calendário de risco para o dashboard")
+    try:
+        if arbo:
+            painel["arbo_semanas"] = repo_arboviroses.ultimas_semanas_cidade(16)
+    except PyMongoError:
+        logger.exception("Falha ao ler a série de arboviroses para o dashboard")
+
+    for d in situacao:
+        dem, saz = extras_demanda.get(d["nome"], {}), extras_sazonal.get(d["nome"], {})
+        painel["distritos"].append({
+            "codigo": d["codigo"], "nome": d["nome"], "nivel": d["nivel"], "motivos": d["motivos"],
+            "chuva_24h_mm": d["chuva_24h_mm"], "estacao_24h": d["estacao_24h"],
+            "chuva_72h_mm": d["chuva_72h_mm"], "previsao_24h_mm": d["previsao_24h_mm"],
+            "alertas_abertos": d["alertas_abertos"],
+            "demanda_prevista": dem.get("previsto"), "demanda_normal": dem.get("normal"),
+            "demanda_variacao_pct": dem.get("variacao_pct"),
+            "sazonal_indice": saz.get("indice"), "sazonal_media_dia": saz.get("media_dia"),
+        })
+    contexto["painel"] = painel
 
 
 def situacao_csv(request):

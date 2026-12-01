@@ -20,6 +20,17 @@ def resumo_semana_cidade():
     return doc
 
 
+def ultimas_semanas_cidade(n=16):
+    """As `n` semanas epidemiológicas mais recentes, da mais antiga à mais nova."""
+    docs = list(conexao.banco()[GOLD_SEMANA_CIDADE].find(
+        {}, {"_id": 0, "se": 1, "semana": 1, "ano": 1, "inicio": 1, "estimados": 1, "notificados": 1,
+             "nivel": 1, "por_doenca": 1},
+        sort=[("se", -1)]).limit(n))
+    for d in docs:
+        d["inicio"] = d["inicio"].date().isoformat() if d.get("inicio") else None
+    return docs[::-1]
+
+
 SILVER_BAIRRO_ANO = "silver_arboviroses_bairro_ano"
 
 

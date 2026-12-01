@@ -8,6 +8,7 @@ urlpatterns = [
     path("api/perfis/", views.get_perfis_geojson, name="api_perfis"),
     path("api/vulnerabilidade/", views.get_vulnerabilidade_geojson, name="api_vulnerabilidade"),
     path("api/distritos/", views.get_distritos_geojson, name="api_distritos"),
+    path("api/bairros/", views.get_bairros_geojson, name="api_bairros"),
     path("api/unidades/", views.get_unidades_geojson, name="api_unidades"),
     path("api/chuva-distritos/", views.get_chuva_distritos_geojson, name="api_chuva_distritos"),
     path("api/estacoes-chuva/", views.get_estacoes_chuva_geojson, name="api_estacoes_chuva"),

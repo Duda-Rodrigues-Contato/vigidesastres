@@ -12,6 +12,7 @@ from django.shortcuts import redirect, render
 from apps.fontes import painel_chuva
 from apps.fontes.repositorios import arboviroses as repo_arboviroses
 from apps.fontes.repositorios import referencia as repo_referencia
+from dominio.distritos import nome_distrito
 
 
 logger = logging.getLogger(__name__)
@@ -41,8 +42,55 @@ def get_distritos_geojson(request):
     `cdistscodi` (1 a 8); a conversão para "DS I"..."DS VIII" é feita
     no front-end.
     """
+    from shapely.geometry import shape
+
     features = repo_referencia.distritos_features()
+    for f in features:
+        props = f.setdefault("properties", {})
+        props["nome"] = nome_distrito(props.get("cdistscodi"))
+        # ponto garantidamente dentro do polígono, para o rótulo "DS I" no mapa
+        rotulo = shape(f["geometry"]).representative_point()
+        props["ponto_rotulo"] = [round(rotulo.x, 5), round(rotulo.y, 5)]
     return JsonResponse({"type": "FeatureCollection", "features": features})
+
+
+def _arredondar(coords, casas=5):
+    """Coordenadas com 5 casas (~1 m): o GeoJSON fica bem menor sem perda visível."""
+    if isinstance(coords, (list, tuple)) and coords and isinstance(coords[0], (int, float)):
+        return [round(c, casas) for c in coords]
+    return [_arredondar(c, casas) for c in coords]
+
+
+@_tolera_falha_mongo
+def get_bairros_geojson(request):
+    """Os 94 bairros, leves (contorno simplificado), para a busca e os cards do mapa.
+
+    O limite original pesa ~2 MB; simplificado com tolerância de ~20 m fica
+    uma fração disso e continua fiel na escala da cidade.
+    """
+    from shapely.geometry import mapping, shape
+
+    features = []
+    for b in repo_referencia.bairros():
+        geometria = shape(b["geometria"])
+        simples = geometria.simplify(0.0002, preserve_topology=True)
+        centro = geometria.representative_point()
+        g = mapping(simples)
+        features.append({
+            "type": "Feature",
+            "geometry": {"type": g["type"], "coordinates": _arredondar(g["coordinates"])},
+            "properties": {
+                "nome": b["nome"],
+                "distrito_codigo": b.get("distrito_codigo"),
+                "distrito": nome_distrito(b.get("distrito_codigo")),
+                "populacao": b.get("populacao"),
+                "area_km2": b.get("area_km2"),
+                "centro": [round(centro.x, 5), round(centro.y, 5)],
+            },
+        })
+    features.sort(key=lambda f: f["properties"]["nome"])
+    return JsonResponse({"type": "FeatureCollection", "features": features,
+                         "fonte": "Limites: Prefeitura do Recife · população: IBGE, Censo 2022"})
 
 
 @_tolera_falha_mongo

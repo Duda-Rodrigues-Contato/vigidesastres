@@ -8,56 +8,57 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    /* ── Linhas de camada: a linha fica destacada quando a caixa está marcada ──
-       (não definimos "display" nos sub-painéis: o JS usa a classe "hidden" neles) */
+    /* ── Painel de camadas ──
+       A classe "ativa" é posta pelo JS (funciona em qualquer navegador; não depende de :has) */
     .linha-camada { display: flex; align-items: center; gap: .75rem; margin: 0 -.5rem; padding: .45rem .5rem;
       border-radius: .5rem; font-size: .875rem; font-weight: 500; color: #334155; cursor: pointer;
       transition: background-color .15s, color .15s; }
     .linha-camada:hover { background: #f1f5f9; }
-    .linha-camada:has(input:checked) { background: #E0F5F2; color: #0D3B66; }
-    .linha-camada:has(input:focus-visible) { outline: 2px solid #00A896; outline-offset: 1px; }
-    .linha-camada:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+    .linha-camada.ativa { background: #E0F5F2; color: #0D3B66; }
+    .linha-camada.desabilitada { opacity: .5; cursor: not-allowed; }
     .linha-camada input { width: 1rem; height: 1rem; flex-shrink: 0; accent-color: #00A896; cursor: pointer; }
-    .linha-camada input:disabled { cursor: not-allowed; }
+    .linha-camada input:focus-visible { outline: 2px solid #00A896; outline-offset: 2px; }
     .etiqueta { margin-left: auto; padding: .1rem .4rem; border-radius: .35rem; background: #f1f5f9;
-      font-size: 10px; font-weight: 600; color: #64748b; }
+      font-size: 10px; font-weight: 600; color: #64748b; white-space: nowrap; }
     .subpainel { margin: .25rem 0 .5rem 1.75rem; padding: .625rem; border: 1px solid #e2e8f0;
       border-radius: .5rem; background: #f8fafc; font-size: 11px; color: #475569; }
     .subpainel > * + * { margin-top: .5rem; }
-
-    /* ── Grupos recolhíveis ── */
     .grupo > summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer;
       list-style: none; padding: .25rem 0; font-size: .8125rem; font-weight: 700; color: #0D3B66; }
     .grupo > summary::-webkit-details-marker { display: none; }
-    .grupo > summary:focus-visible { outline: 2px solid #00A896; outline-offset: 2px; border-radius: .25rem; }
     .grupo .chev { transition: transform .2s; color: #94a3b8; }
     .grupo[open] .chev { transform: rotate(180deg); }
 
-    /* ── Leaflet no mesmo estilo do resto da tela ── */
-    .leaflet-container { font-family: 'DM Sans', sans-serif; background: #eef2f6; }
-    .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 10px 30px rgba(13, 59, 102, .2); }
+    /* ── Leaflet no estilo da aplicação ── */
+    .leaflet-container { font-family: 'DM Sans', system-ui, sans-serif; background: #eef2f6; }
+    .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 10px 30px rgba(13,59,102,.2); }
     .leaflet-popup-content { margin: 14px 16px; }
     .leaflet-tooltip { border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; color: #0f172a;
-      box-shadow: 0 4px 14px rgba(13, 59, 102, .22); }
-    .leaflet-bar, .leaflet-control-layers { border: 0 !important; border-radius: 10px !important; overflow: hidden;
-      box-shadow: 0 2px 10px rgba(13, 59, 102, .22) !important; }
+      box-shadow: 0 4px 14px rgba(13,59,102,.22); }
+    .leaflet-bar { border: 0 !important; border-radius: 10px !important; overflow: hidden; box-shadow: 0 2px 10px rgba(13,59,102,.22) !important; }
     .leaflet-bar a { color: #0D3B66; }
     .leaflet-bar a:hover { background: #E0F5F2; color: #008577; }
-    .leaflet-control-layers-expanded { padding: 8px 12px; font-size: 12px; color: #334155; }
     .leaflet-control-attribution { font-size: 10px; }
-
-    /* ── Cards que abrem ao clicar no mapa (popups) ──
-       Anatomia: etiqueta do tipo + título, número em destaque (opcional),
-       linhas de detalhe e a fonte em nota discreta no rodapé. */
-    .leaflet-container a.leaflet-popup-close-button { top: 8px; right: 8px; width: 24px; height: 24px;
-      border-radius: 999px; font: 400 18px/24px 'DM Sans', sans-serif; color: #94a3b8;
-      transition: background-color .15s, color .15s; }
+    .leaflet-container a.leaflet-popup-close-button { top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px;
+      font: 400 18px/24px 'DM Sans', sans-serif; color: #94a3b8; }
     .leaflet-container a.leaflet-popup-close-button:hover { background: #f1f5f9; color: #0D3B66; }
-    .pop { width: min(260px, 70vw); font-size: 12px; line-height: 1.45; color: #334155; }
+
+    /* Rótulos dos distritos sobre o mapa */
+    .rotulo-distrito { transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+      font: 800 12px/1.4 'DM Sans', sans-serif; color: #0f172a; background: rgba(255,255,255,.92);
+      box-shadow: 0 1px 4px rgba(15,23,42,.25); border-left: 4px solid var(--cor); pointer-events: none; }
+
+    /* ── Busca ── */
+    .resultado { display: flex; width: 100%; align-items: center; gap: .6rem; padding: .5rem .75rem; text-align: left; font-size: .8125rem; }
+    .resultado:hover, .resultado.foco { background: #E0F5F2; }
+    .resultado mark { background: #fef08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+
+    /* ── Cards (popups de pontos) ── */
+    .pop { width: min(270px, 70vw); font-size: 12px; line-height: 1.45; color: #334155; }
     .pop p { margin: 0; }
-    .pop-topo { padding-right: 1.5rem; }                       /* espaço para o botão de fechar */
+    .pop-topo { padding-right: 1.5rem; }
     .pop-tag { display: flex; align-items: center; gap: .4rem; font-size: 11px; font-weight: 600; color: #64748b; }
-    .pop-chip { width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(15, 23, 42, .18); }
+    .pop-chip { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(15,23,42,.18); }
     .pop-titulo { margin-top: .1rem; font-size: 15px; font-weight: 700; line-height: 1.25; color: #0D3B66; }
     .pop-destaque { display: flex; align-items: baseline; gap: .4rem; margin: .6rem 0 .1rem; }
     .pop-num { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: #0f172a; }
@@ -71,255 +72,206 @@
     .pop-secao { margin-top: .6rem !important; display: flex; align-items: center; gap: .4rem; font-weight: 700; color: #0D3B66; }
     .pop-badge { padding: 0 .4rem; border-radius: 999px; background: #E0F5F2; font-size: 10px; font-weight: 700; color: #008577; }
     .pop-lista { margin: .25rem 0 0; padding-left: 1rem; max-height: 140px; overflow: auto; }
-    .pop-aviso { margin-top: .6rem !important; padding: .4rem .5rem; border-radius: .5rem; background: #fffbeb;
-      font-size: 11px; color: #b45309; }
-    .pop-nota { margin-top: .6rem !important; padding-top: .5rem; border-top: 1px solid #e2e8f0;
-      font-size: 10.5px; line-height: 1.4; color: #94a3b8; }
+    .pop-aviso { margin-top: .6rem !important; padding: .4rem .5rem; border-radius: .5rem; background: #fffbeb; font-size: 11px; color: #b45309; }
+    .pop-acoes { display: flex; gap: .4rem; margin-top: .7rem; }
+    .pop-acoes a { flex: 1; text-align: center; padding: .35rem .5rem; border-radius: .5rem; background: #0D3B66; color: #fff !important;
+      font-weight: 600; font-size: 11px; text-decoration: none; }
+    .pop-acoes a.sec { background: #f1f5f9; color: #0D3B66 !important; }
+    .pop-fonte { margin-top: .6rem !important; padding-top: .5rem; border-top: 1px solid #e2e8f0; font-size: 10.5px; line-height: 1.4; color: #64748b; }
+    .pop-fonte::before { content: "Fonte: "; font-weight: 700; color: #475569; }
+
+    /* Card de detalhe (distrito / bairro): painel lateral sobre o mapa; no celular, folha que sobe de baixo */
+    #card-detalhe { transition: transform .25s ease, opacity .25s ease; }
+    #card-detalhe.fechado { transform: translateX(110%); opacity: 0; pointer-events: none; }
+    @media (max-width: 767px) { #card-detalhe.fechado { transform: translateY(110%); } }
+    .fonte-linha { font-size: 11px; color: #64748b; line-height: 1.5; }
+    .fonte-linha::before { content: "Fonte: "; font-weight: 700; color: #475569; }
+    .fonte-linha a { font-weight: 600; color: #0D3B66; text-decoration: underline; text-decoration-color: #cbd5e1; }
+
+    /* com o card aberto (desktop), botões e zoom vão para a esquerda dele */
+    @media (min-width: 768px) {
+      #area-mapa.card-aberto #botoes-mapa { right: 384px; }
+      #area-mapa.card-aberto .leaflet-bottom.leaflet-right { margin-right: 372px; }
+    }
+    #botoes-mapa, .leaflet-bottom.leaflet-right { transition: right .25s ease, margin-right .25s ease; }
+
+    #map:fullscreen, section:fullscreen { height: 100vh !important; }
+    @media (prefers-reduced-motion: reduce) { #card-detalhe { transition: none; } }
   </style>
 {% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-7xl">
-  <!-- Cabeçalho -->
-  <header class="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-slate-200 pb-5">
-    <div class="min-w-0">
-      <h1 class="truncate text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Mapa de Monitoramento</h1>
-      <p class="mt-1.5 flex items-center gap-2 text-sm font-medium text-slate-500">
-        <span class="relative flex h-2.5 w-2.5">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-        </span>
-        Distritos sanitários do Recife · atualização em tempo real
-      </p>
+<div class="mx-auto max-w-[1600px]">
+  <header class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Mapa do Recife</h1>
+      <p class="text-sm text-slate-500">Os 8 distritos sanitários, com chuva, áreas de risco, saúde e a rede de apoio. Busque um lugar ou clique no mapa.</p>
     </div>
   </header>
 
-  <!-- No desktop, mapa e painel cabem juntos na tela; o painel rola sozinho -->
-  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+  <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px] xl:items-start">
 
-    <!-- Mapa Leaflet -->
-    <section
-      class="relative h-[70vh] min-h-[480px] overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 shadow-sm xl:h-[calc(100vh-10.5rem)]"
-      aria-label="Mapa dos distritos sanitários do Recife">
-
+    {# ═══════════ MAPA ═══════════ #}
+    <section id="area-mapa" class="relative h-[72vh] min-h-[520px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm xl:h-[calc(100vh-9rem)]"
+             aria-label="Mapa dos distritos sanitários do Recife">
       <div id="map" class="absolute inset-0 z-0"></div>
 
-      <!-- Etiqueta de localização (o zoom fica à direita, para não sobrepor) -->
-      <div
-        class="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full border border-slate-200/60 bg-white/90 px-4 py-2 text-xs font-bold text-brand-navy shadow-sm backdrop-blur-md">
-        <i data-lucide="map-pinned" class="h-4 w-4 text-brand-teal"></i> Recife · PE
+      {# Busca + modo de cor (topo, à esquerda) #}
+      <div class="absolute left-3 right-3 top-3 z-[500] sm:right-auto sm:w-[340px]">
+        <div class="relative">
+          <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="busca" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+                 placeholder="Buscar distrito, bairro, abrigo, escola, UBS…"
+                 class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 shadow-lg outline-none placeholder:text-slate-400 focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/30"
+                 role="combobox" aria-expanded="false" aria-controls="busca-resultados" aria-autocomplete="list" aria-label="Buscar no mapa">
+          <button id="busca-limpar" type="button" class="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Limpar busca">
+            <i data-lucide="x" class="h-4 w-4"></i></button>
+          <div id="busca-resultados" role="listbox" class="absolute inset-x-0 top-full mt-1.5 hidden max-h-[50vh] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"></div>
+        </div>
+        <div class="mt-2 inline-flex rounded-lg bg-white/95 p-1 text-xs font-semibold text-slate-500 shadow-md" role="radiogroup" aria-label="Colorir os distritos por">
+          <button type="button" class="modo-cor rounded-md px-2.5 py-1" data-modo="distrito" role="radio">Cor por distrito</button>
+          <button type="button" class="modo-cor rounded-md px-2.5 py-1" data-modo="situacao" role="radio">Cor por situação</button>
+        </div>
       </div>
+
+      {# Botões do mapa (topo, à direita) #}
+      <div class="absolute right-3 top-[6.75rem] z-[500] flex flex-col gap-2 sm:top-3" id="botoes-mapa">
+        <button type="button" id="btn-base" class="grid size-10 place-items-center rounded-xl bg-white text-brand-navy shadow-md hover:bg-brand-tealsoft" title="Alternar entre ruas e satélite" aria-label="Alternar entre ruas e satélite"><i data-lucide="layers" class="h-5 w-5"></i></button>
+        <button type="button" id="btn-localizar" class="grid size-10 place-items-center rounded-xl bg-white text-brand-navy shadow-md hover:bg-brand-tealsoft" title="Onde estou?" aria-label="Mostrar minha localização"><i data-lucide="locate-fixed" class="h-5 w-5"></i></button>
+        <button type="button" id="btn-recentrar" class="grid size-10 place-items-center rounded-xl bg-white text-brand-navy shadow-md hover:bg-brand-tealsoft" title="Ver o Recife inteiro" aria-label="Ver o Recife inteiro"><i data-lucide="maximize" class="h-5 w-5"></i></button>
+        <button type="button" id="btn-tela-cheia" class="grid size-10 place-items-center rounded-xl bg-white text-brand-navy shadow-md hover:bg-brand-tealsoft" title="Tela cheia" aria-label="Tela cheia"><i data-lucide="expand" class="h-5 w-5"></i></button>
+      </div>
+
+      {# Legenda dos distritos (embaixo, à esquerda) #}
+      <div id="legenda-distritos" class="absolute bottom-3 left-3 z-[500] max-w-[calc(100%-1.5rem)] rounded-xl bg-white/95 p-3 shadow-lg sm:max-w-[360px]">
+        <p id="legenda-titulo" class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Distritos sanitários</p>
+        <div id="legenda-itens" class="flex flex-wrap gap-1.5"></div>
+        <p id="legenda-nota" class="mt-2 text-[10.5px] leading-snug text-slate-500"></p>
+      </div>
+
+      {# Card de detalhe (distrito ou bairro) #}
+      <aside id="card-detalhe" class="fechado absolute inset-x-2 bottom-2 z-[600] flex max-h-[62%] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-[360px]"
+             aria-live="polite" aria-label="Detalhes do local selecionado">
+        <div id="card-topo" class="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
+          <div class="min-w-0">
+            <p id="card-tipo" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500"></p>
+            <h2 id="card-titulo" class="truncate text-xl font-extrabold text-slate-900"></h2>
+            <div id="card-subtitulo" class="mt-1"></div>
+          </div>
+          <button type="button" id="card-fechar" class="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Fechar"><i data-lucide="x" class="h-5 w-5"></i></button>
+        </div>
+        <div id="card-corpo" class="flex-1 space-y-4 overflow-y-auto p-4 text-sm"></div>
+      </aside>
+
+      {# Avisos rápidos (carregando, erro, localização) #}
+      <div id="aviso-mapa" role="status" class="pointer-events-none absolute left-1/2 top-[7.5rem] z-[700] hidden -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-semibold text-white shadow-lg sm:top-4"></div>
     </section>
 
-    <!-- Painel lateral -->
-    <aside class="flex flex-col gap-5 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
+    {# ═══════════ PAINEL LATERAL ═══════════ #}
+    <aside class="flex flex-col gap-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto xl:pr-1 [scrollbar-width:thin]">
 
-      <!-- Camadas do mapa -->
-      <div class="shrink-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="flex items-center gap-2.5 font-bold text-slate-900">
-          <span class="rounded-lg bg-brand-tealsoft p-1.5 text-brand-teal">
-            <i data-lucide="layers-3" class="h-4 w-4"></i>
-          </span>
-          Camadas do mapa
+          <span class="rounded-lg bg-brand-tealsoft p-1.5 text-brand-teal"><i data-lucide="layers-3" class="h-4 w-4"></i></span>
+          O que mostrar no mapa
         </h2>
-
-        <!-- Resumo do que está ligado -->
         <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-          <span id="resumo-camadas" class="font-medium text-slate-600">Nenhuma camada temática ligada</span>
-          <button id="limpar-camadas" type="button"
-            class="hidden shrink-0 font-bold text-brand-orange hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-teal">Limpar</button>
+          <span id="resumo-camadas" class="font-medium text-slate-600">Só os distritos</span>
+          <button id="limpar-camadas" type="button" class="hidden shrink-0 font-bold text-brand-orange hover:underline">Limpar</button>
         </div>
 
         <div class="mt-4 space-y-3 divide-y divide-slate-100">
-
-          <!-- Clima -->
           <details class="grupo pt-1" open>
             <summary>Clima <i data-lucide="chevron-down" class="chev h-4 w-4"></i></summary>
-            <label class="linha-camada mt-1">
-              <input type="checkbox" id="camada-chuva">
-              <span>Chuva medida</span>
-              <span class="etiqueta">CEMADEN</span>
-            </label>
+            <label class="linha-camada mt-1"><input type="checkbox" id="camada-chuva"><span>Chuva das últimas 24h</span><span class="etiqueta">CEMADEN</span></label>
           </details>
 
-          <!-- Risco -->
           <details class="grupo pt-3" open>
-            <summary>Risco estrutural <i data-lucide="chevron-down" class="chev h-4 w-4"></i></summary>
-
-            <label class="linha-camada mt-1">
-              <input type="checkbox" id="camada-risco">
-              <span>Áreas de risco</span>
-              <span class="etiqueta">Defesa Civil</span>
-            </label>
+            <summary>Risco <i data-lucide="chevron-down" class="chev h-4 w-4"></i></summary>
+            <label class="linha-camada mt-1"><input type="checkbox" id="camada-risco"><span>Áreas de risco</span><span class="etiqueta">Defesa Civil</span></label>
             <div id="legenda-risco" class="subpainel hidden">
               <div class="flex items-center gap-2"><i class="inline-block size-3 rounded-[3px]" style="background:#0891b2"></i> Alagamento</div>
               <div class="flex items-center gap-2"><i class="inline-block size-3 rounded-[3px]" style="background:#b45309"></i> Deslizamento</div>
-              <div class="flex items-center gap-2"><i class="inline-block size-3 rounded-[3px]" style="background:#be123c"></i> Ambos</div>
-              <p class="leading-tight text-slate-400">Bairros que contêm áreas de risco alto ou muito alto.</p>
+              <div class="flex items-center gap-2"><i class="inline-block size-3 rounded-[3px]" style="background:#be123c"></i> Os dois</div>
+              <p class="leading-tight text-slate-400">Bairros que têm áreas de risco alto ou muito alto.</p>
             </div>
-
-            <label class="linha-camada">
-              <input type="checkbox" id="camada-com">
-              <span>Comunidades</span>
-              <span class="etiqueta">2014</span>
-            </label>
+            <label class="linha-camada"><input type="checkbox" id="camada-com"><span>Comunidades</span><span class="etiqueta">2014</span></label>
             <div id="controles-com" class="subpainel hidden">
-              <select id="com-indicador" class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/30" aria-label="Indicador">
-                <option value="alagamento">Alagamento</option>
-                <option value="deslizamento">Deslizamento</option>
+              <select id="com-indicador" class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs" aria-label="Indicador">
+                <option value="alagamento">Risco de alagamento</option>
+                <option value="deslizamento">Risco de deslizamento</option>
                 <option value="indice">Precariedade (índice)</option>
               </select>
               <div id="legenda-com" class="space-y-1"></div>
             </div>
-
-            <label class="linha-camada">
-              <input type="checkbox" id="camada-vul">
-              <span>Vulnerabilidade</span>
-              <span class="etiqueta">por bairro</span>
-            </label>
+            <label class="linha-camada"><input type="checkbox" id="camada-vul"><span>Vulnerabilidade</span><span class="etiqueta">por bairro</span></label>
             <div id="controles-vul" class="subpainel hidden">
-              <select id="vul-indice" class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/30" aria-label="Índice">
+              <select id="vul-indice" class="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs" aria-label="Índice">
                 <option value="indice">Geral</option>
                 <option value="indice_estrutural">Estrutural (cadastros)</option>
                 <option value="indice_historico">Histórico (atendimentos)</option>
               </select>
               <div id="legenda-vul" class="space-y-1"></div>
             </div>
-
-            <label class="linha-camada">
-              <input type="checkbox" id="camada-perfil">
-              <span>Perfis de risco</span>
-              <span class="etiqueta">por bairro</span>
-            </label>
+            <label class="linha-camada"><input type="checkbox" id="camada-perfil"><span>Perfis de risco</span><span class="etiqueta">por bairro</span></label>
             <div id="legenda-perfil" class="subpainel hidden"></div>
           </details>
 
-          <!-- Saúde -->
           <details class="grupo pt-3" open>
             <summary>Saúde <i data-lucide="chevron-down" class="chev h-4 w-4"></i></summary>
-
-            <label class="linha-camada mt-1">
-              <input type="checkbox" id="camada-arbo">
-              <span>Arboviroses</span>
-              <span class="etiqueta">histórico</span>
-            </label>
+            <label class="linha-camada mt-1"><input type="checkbox" id="camada-arbo"><span>Dengue e similares</span><span class="etiqueta">por bairro</span></label>
             <div id="controles-arbo" class="subpainel hidden">
               <div class="flex gap-2">
-                <select id="arbo-ano" class="w-1/3 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/30" aria-label="Ano"></select>
-                <select id="arbo-doenca" class="w-2/3 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal/30" aria-label="Doença">
-                  <option value="todas">Todas</option>
-                  <option value="dengue">Dengue</option>
-                  <option value="chikungunya">Chikungunya</option>
-                  <option value="zika">Zika</option>
+                <select id="arbo-ano" class="w-1/3 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs" aria-label="Ano"></select>
+                <select id="arbo-doenca" class="w-2/3 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs" aria-label="Doença">
+                  <option value="todas">Todas</option><option value="dengue">Dengue</option>
+                  <option value="chikungunya">Chikungunya</option><option value="zika">Zika</option>
                 </select>
               </div>
               <div id="legenda-arbo" class="space-y-1"></div>
               <p class="leading-tight text-slate-400">Casos prováveis por 10 mil habitantes, por bairro de residência.</p>
             </div>
-
-            <label class="linha-camada">
-              <input type="checkbox" checked id="camada-unidades">
-              <span>Unidades de saúde</span>
-              <span id="contador-unidades" class="ml-auto rounded-full bg-brand-tealsoft px-1.5 py-0.5 text-[10px] font-bold text-brand-tealdark"></span>
-            </label>
+            <label class="linha-camada"><input type="checkbox" checked id="camada-unidades"><i class="inline-block size-3 shrink-0 rounded-full bg-blue-600 ring-2 ring-white"></i><span>Unidades de saúde</span><span id="contador-unidades" class="etiqueta"></span></label>
           </details>
 
-          <!-- Rede de apoio -->
           <details class="grupo pt-3" open>
             <summary>Rede de apoio <i data-lucide="chevron-down" class="chev h-4 w-4"></i></summary>
-
-            <label class="linha-camada mt-1">
-              <input type="checkbox" checked id="camada-abrigo">
-              <i class="grid size-4 shrink-0 place-items-center rounded-[3px] bg-green-700 text-[9px] font-bold not-italic text-white ring-1 ring-white">A</i>
-              <span>Abrigos</span>
-              <span id="contador-abrigo" class="ml-auto text-[10px] font-bold text-slate-400"></span>
-            </label>
-
-            <label class="linha-camada">
-              <input type="checkbox" id="camada-escola">
-              <i class="inline-block size-3 shrink-0 rounded-full bg-blue-800 ring-2 ring-white"></i>
-              <span>Escolas municipais</span>
-              <span id="contador-escola" class="ml-auto text-[10px] font-bold text-slate-400"></span>
-            </label>
-
-            <label class="linha-camada">
-              <input type="checkbox" id="camada-cras">
-              <i class="inline-block size-2.5 shrink-0 rotate-45 bg-orange-600 ring-2 ring-white"></i>
-              <span>CRAS</span>
-              <span id="contador-cras" class="ml-auto text-[10px] font-bold text-slate-400"></span>
-            </label>
+            <label class="linha-camada mt-1"><input type="checkbox" checked id="camada-abrigo"><i class="grid size-4 shrink-0 place-items-center rounded-[3px] bg-green-700 text-[9px] font-bold not-italic text-white ring-1 ring-white">A</i><span>Abrigos</span><span id="contador-abrigo" class="etiqueta"></span></label>
+            <label class="linha-camada"><input type="checkbox" id="camada-escola"><i class="inline-block size-3 shrink-0 rounded-full bg-blue-800 ring-2 ring-white"></i><span>Escolas municipais</span><span id="contador-escola" class="etiqueta"></span></label>
+            <label class="linha-camada"><input type="checkbox" id="camada-cras"><i class="inline-block size-2.5 shrink-0 rotate-45 bg-orange-600 ring-2 ring-white"></i><span>CRAS</span><span id="contador-cras" class="etiqueta"></span></label>
           </details>
         </div>
       </div>
 
-      <!-- Nível de risco -->
-      <div id="painel-risco" class="shrink-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-opacity">
-        <h2 class="flex items-center gap-2.5 font-bold text-slate-900">
-          <span class="rounded-lg bg-slate-100 p-1.5 text-slate-600">
-            <i data-lucide="shield-alert" class="h-4 w-4"></i>
-          </span>
-          Nível de risco
-        </h2>
-        <ul class="mt-4 space-y-2 text-sm">
-          <li class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2">
-            <span class="font-medium text-slate-700">Gatilho alto</span>
-            <span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700 ring-1 ring-red-600/20">Alto</span>
-          </li>
-          <li class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2">
-            <span class="font-medium text-slate-700">Gatilho médio</span>
-            <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-600/20">Médio</span>
-          </li>
-          <li class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2">
-            <span class="font-medium text-slate-700">Dentro da normalidade</span>
-            <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/20">Normal</span>
-          </li>
-          <li class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-2">
-            <span class="font-medium text-slate-700">Aguardando dados</span>
-            <span class="inline-flex items-center rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-600 ring-1 ring-slate-400/20">Sem dado</span>
-          </li>
-        </ul>
-        <p class="mt-3 text-xs leading-relaxed text-slate-400">
-          Baseado em chuva medida (CEMADEN), previsão e maré. Passe o mouse sobre um distrito para ver o nome.
+      <div id="card-infodengue" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-bold text-slate-900">Dengue e similares agora</h2>
+        <p class="text-xs text-slate-500">Recife inteiro · semana mais recente</p>
+        <p class="mt-3"><span id="info-estimados" class="text-3xl font-extrabold text-slate-900">--</span> <span class="text-xs font-semibold text-slate-500">casos estimados</span></p>
+        <p id="info-faixa" class="text-xs text-slate-500"></p>
+        <p class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span id="info-nivel" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"></span>
+          <span id="info-semana" class="text-slate-600"></span>
         </p>
+        <p class="fonte-linha mt-3 border-t border-slate-100 pt-2"><a href="https://info.dengue.mat.br" target="_blank" rel="noopener">InfoDengue</a> — Fiocruz/FGV</p>
       </div>
 
-      <!-- InfoDengue -->
-      <div id="card-infodengue" class="hidden shrink-0 relative overflow-hidden rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
-        <div class="absolute -right-4 -top-4 opacity-5">
-          <i data-lucide="bug" class="h-24 w-24"></i>
-        </div>
-        <div class="relative z-10">
-          <h2 class="flex items-center gap-2 font-bold text-slate-900">
-            Arboviroses agora
-            <span class="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">InfoDengue</span>
-          </h2>
-          <p class="mt-1 text-xs font-medium text-slate-500">Recife inteiro · semana mais recente</p>
-
-          <div class="mt-4 flex items-end gap-2">
-            <span id="info-estimados" class="text-4xl font-black tracking-tighter text-slate-900">--</span>
-            <span class="mb-1 text-xs font-semibold text-slate-500">casos estimados</span>
-          </div>
-
-          <p id="info-faixa" class="mt-1 text-xs font-medium text-slate-500"></p>
-
-          <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <span id="info-nivel" class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-black/5"></span>
-            <span id="info-semana" class="font-medium text-slate-600"></span>
-          </div>
-        </div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-600 shadow-sm">
+        <p class="mb-1.5 font-bold text-slate-800">Fontes dos dados do mapa</p>
+        <ul class="space-y-1">
+          <li><strong>Distritos e bairros:</strong> Prefeitura do Recife (<a class="underline" href="http://dados.recife.pe.gov.br" target="_blank" rel="noopener">Dados Abertos</a>); população: IBGE, Censo 2022</li>
+          <li><strong>Chuva:</strong> <a class="underline" href="https://www.gov.br/cemaden/" target="_blank" rel="noopener">CEMADEN</a> (medida) e <a class="underline" href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (previsão)</li>
+          <li><strong>Áreas de risco:</strong> Plano de Contingência 2024, Defesa Civil do Recife</li>
+          <li><strong>Unidades de saúde:</strong> CNES, Ministério da Saúde</li>
+          <li><strong>Abrigos, escolas, CRAS e comunidades:</strong> Prefeitura do Recife (Dados Abertos)</li>
+          <li><strong>Dengue por bairro:</strong> SINAN, via Dados Abertos do Recife</li>
+        </ul>
       </div>
-
-      <!-- Dica -->
-      <div class="flex shrink-0 items-start gap-3 rounded-xl border border-brand-teal/20 bg-brand-tealsoft/60 p-4 text-xs font-medium leading-relaxed text-brand-navy">
-        <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0 text-brand-teal"></i>
-        <p>Clique em um distrito para destacá-lo no mapa. Clique de novo para tirar o destaque.</p>
-      </div>
-
     </aside>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-  <script src="{% static 'mapa/mapa.js' %}"></script>
+  {# ?v= força o navegador a baixar a versão nova (evita usar a antiga do cache) #}
+  <script src="{% static 'mapa/mapa.js' %}?v=2"></script>
 {% endblock %}

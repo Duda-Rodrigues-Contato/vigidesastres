@@ -1,0 +1,15 @@
+{% load l10n %}{# Régua das 6 classes de chuva do Recife (limiares.py) com um marcador em `pos` (0-100 %). #}
+<div class="mt-4" aria-hidden="true">
+  <div class="relative">
+    <div class="flex h-2.5 gap-[2px] overflow-hidden rounded-full">
+      <span class="flex-1 bg-[#e8f1fd]"></span><span class="flex-1 bg-[#b6d5f8]"></span><span class="flex-1 bg-[#84b9f3]"></span>
+      <span class="flex-1 bg-[#519ced]"></span><span class="flex-1 bg-[#f18a59]"></span><span class="flex-1 bg-[#dc3c3d]"></span>
+    </div>
+    {% if pos is not None %}
+    <div class="regua-marcador absolute -top-1.5 size-5 -translate-x-1/2 rounded-full border-[3px] border-white bg-slate-900 shadow" style="left: {{ pos|unlocalize }}%"></div>
+    {% endif %}
+  </div>
+  <div class="mt-1.5 grid grid-cols-6 text-center text-[9px] font-medium leading-tight text-slate-400">
+    <span>Seco</span><span>M. fraca</span><span>Fraca</span><span>Moder.</span><span class="text-orange-600">Forte</span><span class="text-red-600">M. forte</span>
+  </div>
+</div>
