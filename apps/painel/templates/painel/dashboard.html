@@ -6,309 +6,276 @@
 
 {% block head_extra %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    .dash-card { transition: box-shadow .2s, transform .2s; }
-    .dash-card:hover { box-shadow: 0 6px 20px -8px rgba(13,59,102,.18); }
-    .aba-ativa { background: #fff; color: #0D3B66; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-    .chip-ativo { background: #0D3B66; color: #fff; border-color: #0D3B66; }
-    /* Linha "Fonte:" — igual em todos os blocos com dados */
-    .fonte { display: block; font-size: 11px; line-height: 1.5; color: #64748b; }
-    .fonte::before { content: "Fonte: "; font-weight: 700; color: #475569; }
-    .fonte a { font-weight: 600; color: #0D3B66; text-decoration: underline; text-decoration-color: #cbd5e1; text-underline-offset: 2px; }
-    .fonte a:hover { text-decoration-color: #0D3B66; }
-    /* nos cartões, a fonte fica sempre no rodapé, alinhada entre os quatro */
-    article.dash-card { display: flex; flex-direction: column; }
-    article.dash-card > .fonte { margin-top: auto; }
-    article.dash-card > :nth-last-child(2) { margin-bottom: .875rem; }
-    .tabela-grafico td, .tabela-grafico th { font-variant-numeric: tabular-nums; }
-    @keyframes pulsar { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
-    .pulsar { animation: pulsar 1.6s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { .pulsar { animation: none; } }
-  </style>
 {% endblock %}
 
 {% block content %}
+        
+          <!-- Cabeçalho da Página -->
+          <header class="mb-8 flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
+            <div class="min-w-0">
+              <h1 class="truncate text-3xl font-extrabold tracking-tight text-brand-navy">Visão Geral</h1>
+              {% if meteo %}
+              <p class="mt-1 flex items-center gap-2 text-sm text-slate-500">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+                Última leitura dos pluviômetros: <span class="font-medium">{{ meteo.coletado_em|date:"d/m/Y" }} às {{ meteo.coletado_em|time:"H:i" }}</span>
+              </p>
+              {% else %}
+              <p class="mt-1 text-sm text-slate-500">Sem coleta meteorológica — rode <code>python -m etl cemaden previsao</code></p>
+              {% endif %}
+            </div>
+          </header>
 
-{# ═══════════ CABEÇALHO ═══════════ #}
-<header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <h1 class="text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Como está o Recife agora?</h1>
-  <div class="flex gap-2">
-    <button type="button" id="btn-ajuda" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-brand-navy shadow-sm hover:bg-slate-50">
-      <i data-lucide="book-open" class="h-4 w-4"></i> Como ler este painel</button>
-    <button type="button" id="btn-atualizar" class="inline-flex items-center gap-2 rounded-lg bg-brand-navy px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-navy/90">
-      <i data-lucide="refresh-cw" class="h-4 w-4"></i> Atualizar</button>
-  </div>
-</header>
+          {% if erro_banco %}
+          <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm">
+            <div class="flex items-center gap-2 font-semibold"><i data-lucide="alert-triangle" class="w-5 h-5"></i> Erro de Conexão</div>
+            <p class="mt-1">Não foi possível conectar à base de dados. Os indicadores reais estão indisponíveis — confira a conexão e o <code>MONGO_URI</code>.</p>
+          </div>
+          {% endif %}
 
-{% if erro_banco %}
-<div class="mb-5 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-  <i data-lucide="database-zap" class="h-5 w-5 shrink-0"></i>
-  Não conseguimos acessar a base de dados — alguns números podem aparecer como “--”.
-</div>
-{% endif %}
 
-{# ═══════════ 1. RESPOSTA EM UMA FRASE ═══════════ #}
-{% with cor=faixa.cor|default:'cinza' %}
-<section class="rounded-2xl border p-5 shadow-sm md:p-6
-  {% if cor == 'vermelho' %}border-red-200 bg-red-50{% elif cor == 'laranja' %}border-orange-200 bg-orange-50{% elif cor == 'verde' %}border-green-200 bg-green-50{% else %}border-slate-200 bg-slate-50{% endif %}">
-  <div class="flex flex-col gap-5 lg:flex-row lg:items-center">
-    <div class="flex flex-1 items-start gap-4">
-      <div class="grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow
-        {% if cor == 'vermelho' %}bg-red-600{% elif cor == 'laranja' %}bg-orange-500{% elif cor == 'verde' %}bg-green-600{% else %}bg-slate-500{% endif %}">
-        <i data-lucide="{% if cor == 'vermelho' %}siren{% elif cor == 'laranja' %}alert-triangle{% elif cor == 'verde' %}shield-check{% else %}help-circle{% endif %}" class="h-7 w-7 {% if cor == 'vermelho' %}pulsar{% endif %}"></i>
-      </div>
-      <div class="min-w-0">
-        <p class="text-xs font-bold uppercase tracking-widest
-          {% if cor == 'vermelho' %}text-red-700{% elif cor == 'laranja' %}text-orange-700{% elif cor == 'verde' %}text-green-700{% else %}text-slate-500{% endif %}">{{ faixa.estado|default:"Sem avaliação" }}</p>
-        <h2 class="mt-0.5 text-xl font-extrabold leading-tight text-slate-900 md:text-2xl">{{ faixa.titulo|default:"Ainda não há dados suficientes para avaliar" }}</h2>
-        <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-700">{{ faixa.frase|default:"Assim que as coletas de chuva, previsão e maré rodarem, este quadro diz se é preciso agir e onde." }}</p>
-        <p class="fonte mt-2">
-          <a href="https://www.gov.br/cemaden/" target="_blank" rel="noopener">CEMADEN</a> (chuva medida),
-          <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (previsão e maré) e
-          <a href="https://alertas2.inmet.gov.br" target="_blank" rel="noopener">INMET</a> (avisos),
-          comparados aos limites de chuva de um estudo da UFPE (Souza et al., 2012)</p>
-      </div>
-    </div>
-    {% if situacao %}
-    <div class="w-full shrink-0 lg:w-72">
-      <div class="flex h-3 w-full gap-[2px] overflow-hidden rounded-full bg-white" role="img"
-           aria-label="{% for c in contagem_niveis %}{{ c.rotulo }}: {{ c.qtd }}; {% endfor %}">
-        {% for c in contagem_niveis %}{% if c.qtd %}
-        <div class="h-full {% if c.nivel == 'ALTO' %}bg-red-600{% elif c.nivel == 'MÉDIO' %}bg-orange-400{% elif c.nivel == 'NORMAL' %}bg-green-600{% else %}bg-slate-300{% endif %}"
-             style="width: {{ c.pct|unlocalize }}%"></div>
-        {% endif %}{% endfor %}
-      </div>
-      <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-        {% for c in contagem_niveis %}{% if c.qtd %}
-        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-full {% if c.nivel == 'ALTO' %}bg-red-600{% elif c.nivel == 'MÉDIO' %}bg-orange-400{% elif c.nivel == 'NORMAL' %}bg-green-600{% else %}bg-slate-300{% endif %}"></span><strong>{{ c.qtd }}</strong> {{ c.rotulo|lower }}</span>
-        {% endif %}{% endfor %}
-        <span class="text-slate-400">de {{ situacao|length }} distritos</span>
-      </p>
-    </div>
-    {% endif %}
-  </div>
-</section>
-{% endwith %}
+          <!-- Seção de Métricas (KPIs) -->
+          <section class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <!-- Card 1: arboviroses (InfoDengue) -->
+            <article class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md"
+                     title="Casos novos na semana epidemiológica (dengue, chikungunya e zika), estimados pelo InfoDengue com correção do atraso de notificação. Dado municipal e semanal.">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="flex items-center gap-2 text-sm font-semibold text-slate-500">Arboviroses <span class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">InfoDengue</span></p>
+                  <p class="mt-2 text-4xl font-extrabold text-slate-900 tracking-tight">{% if arboviroses %}{{ arboviroses.estimados }}{% else %}--{% endif %}{% if arboviroses %} <small class="text-sm font-medium text-slate-400">estimados</small>{% endif %}</p>
+                </div>
+                <div class="grid size-12 place-items-center rounded-xl bg-brand-tealsoft text-brand-teal transition-transform group-hover:scale-105">
+                  <i data-lucide="bug" class="w-6 h-6"></i>
+                </div>
+              </div>
+              {% if arboviroses %}
+              <p class="mt-2 text-xs text-slate-500">entre {{ arboviroses.estimados_min }} e {{ arboviroses.estimados_max }} · {{ arboviroses.notificados }} já notificados</p>
+              <p class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span class="inline-flex items-center rounded-md px-2 py-1 text-[11px] font-bold
+                  {% if arboviroses.nivel == 4 %}bg-red-100 text-red-800{% elif arboviroses.nivel == 3 %}bg-orange-100 text-orange-800{% elif arboviroses.nivel == 2 %}bg-yellow-100 text-yellow-800{% else %}bg-green-100 text-green-800{% endif %}"
+                  title="{{ arboviroses.nivel_texto }} ({{ arboviroses.nivel_doenca }})">{{ arboviroses.nivel_nome }}</span>
+                SE {{ arboviroses.semana }} · {{ arboviroses.inicio|date:"d/m" }} a {{ arboviroses.fim|date:"d/m" }}
+              </p>
+              {% if arboviroses.ano_anterior is not None %}
+              <p class="mt-1 text-[11px] text-slate-400">mesma semana de {{ arboviroses.ano|add:"-1" }}: {{ arboviroses.ano_anterior }}</p>
+              {% endif %}
+              {% else %}
+              <p class="mt-3 text-xs font-medium text-slate-500">rode <code>python -m etl infodengue</code></p>
+              {% endif %}
+            </article>
 
-{# Frescor dos dados: só fala quando há problema #}
-<p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-  {% for s in saude %}{% if s.estado != 'ok' %}
-  <span class="inline-flex items-center gap-1 font-semibold {% if s.estado == 'erro' %}text-red-700{% else %}text-amber-700{% endif %}" title="{{ s.detalhe }}">
-    <i data-lucide="alert-circle" class="h-3.5 w-3.5"></i> {{ s.rotulo }}: {{ s.texto }}</span>
-  {% endif %}{% endfor %}
-  {% if meteo %}<span>Última leitura dos pluviômetros: {{ meteo.coletado_em|date:"d/m" }} às {{ meteo.coletado_em|time:"H:i" }}</span>{% endif %}
-</p>
+            <!-- Card 2: Alertas Sugeridos -->
+            <article class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="flex items-center gap-2 text-sm font-semibold text-slate-500">Alertas Sugeridos <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600" title="Gerados automaticamente pelos gatilhos de chuva e maré. Um operador confirma.">Auto</span></p>
+                  <p class="mt-2 text-4xl font-extrabold text-slate-900 tracking-tight">{% if alertas is None %}--{% else %}{{ alertas|length }}{% endif %}</p>
+                </div>
+                <div class="grid size-12 place-items-center rounded-xl bg-red-50 text-red-600 transition-transform group-hover:scale-105">
+                  <i data-lucide="siren" class="w-6 h-6"></i>
+                </div>
+              </div>
+              <p class="mt-4 text-sm font-medium {% if alertas %}text-red-600{% else %}text-slate-500{% endif %}">
+                {% if alertas is None %}sem dados para avaliar
+                {% elif alertas %}{{ alertas_altos }} de nível alto
+                {% else %}<span class="flex items-center gap-1 text-green-600"><i data-lucide="check-circle" class="w-4 h-4"></i> Nenhum gatilho acionado</span>{% endif %}
+              </p>
+            </article>
 
-{# ═══════════ 2. QUATRO NÚMEROS ═══════════ #}
-<section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <!-- Card 3: Distritos -->
+            <article class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="text-sm font-semibold text-slate-500">Distritos Monitorados</p>
+                  <p class="mt-2 text-4xl font-extrabold text-slate-900 tracking-tight">{{ total_distritos|default:"--" }}</p>
+                </div>
+                <div class="grid size-12 place-items-center rounded-xl bg-green-50 text-green-600 transition-transform group-hover:scale-105">
+                  <i data-lucide="crosshair" class="w-6 h-6"></i>
+                </div>
+              </div>
+              <p class="mt-4 text-sm font-medium text-slate-500">{{ total_unidades|default:"--" }} unidades de saúde na rede</p>
+            </article>
 
-  <article class="dash-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="flex items-center justify-between">
-      <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="cloud-rain" class="h-4 w-4 text-blue-600"></i> Choveu (24h)</p>
-      <button type="button" data-ajuda="Quanto choveu nas últimas 24 horas no pluviômetro que mais registrou. A partir de 18,6 mm em um dia já costuma haver alagamentos e deslizamentos no Recife." class="text-slate-400 hover:text-brand-navy" aria-label="O que é isso?"><i data-lucide="info" class="h-4 w-4"></i></button>
-    </div>
-    <p class="mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{% if meteo.chuva_24h is not None %}{{ meteo.chuva_24h|floatformat:1 }}{% else %}--{% endif %}<span class="ml-1 text-base font-semibold text-slate-400">mm</span></p>
-    <p class="text-sm font-bold text-blue-700">{{ meteo.chuva_24h_classe|default:"Sem leitura" }}</p>
-    {% include "painel/_regua_chuva.html" with pos=meteo.chuva_24h_pos %}
-    <p class="fonte mt-auto border-t border-slate-100 pt-2"><a href="https://www.gov.br/cemaden/" target="_blank" rel="noopener">CEMADEN</a> — pluviômetros{% if meteo.chuva_24h_zona %} · {{ meteo.chuva_24h_zona }}{% endif %}</p>
-  </article>
+            <!-- Card 4: Ações em Andamento -->
+            <article class="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
+              <div class="flex items-start justify-between">
+                <div>
+                  <p class="flex items-center gap-2 text-sm font-semibold text-slate-500">Ações em Andamento</p>
+                  <p class="mt-2 text-4xl font-extrabold text-slate-900 tracking-tight">{{ acoes_andamento|default:"0" }}</p>
+                </div>
+                <div class="grid size-12 place-items-center rounded-xl bg-amber-50 text-amber-600 transition-transform group-hover:scale-105">
+                  <i data-lucide="bell-ring" class="w-6 h-6"></i>
+                </div>
+              </div>
+              <p class="mt-4 flex items-center justify-between text-sm font-medium text-slate-500">
+                <span>{{ equipes_mobilizadas|default:"0" }} equipe{{ equipes_mobilizadas|pluralize }} mobilizada{{ equipes_mobilizadas|pluralize }}</span>
+                <a class="text-brand-teal hover:text-brand-tealdark hover:underline font-semibold" href="{% url 'acoes' %}">Ver detalhes &rarr;</a>
+              </p>
+            </article>
+          </section>
 
-  <article class="dash-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="flex items-center justify-between">
-      <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="cloud-sun-rain" class="h-4 w-4 text-indigo-600"></i> Vai chover (24h)</p>
-      <button type="button" data-ajuda="Previsão de chuva para as próximas 24 horas no distrito com a maior previsão. É uma estimativa: tempestades curtas podem ser maiores que o previsto." class="text-slate-400 hover:text-brand-navy" aria-label="O que é isso?"><i data-lucide="info" class="h-4 w-4"></i></button>
-    </div>
-    <p class="mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{% if meteo.previsao_24h is not None %}{{ meteo.previsao_24h|floatformat:1 }}{% else %}--{% endif %}<span class="ml-1 text-base font-semibold text-slate-400">mm</span></p>
-    <p class="text-sm font-bold text-indigo-700">{{ meteo.previsao_24h_classe|default:"Sem previsão" }}</p>
-    {% include "painel/_regua_chuva.html" with pos=meteo.previsao_24h_pos %}
-    <p class="fonte mt-auto border-t border-slate-100 pt-2"><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> — modelo de previsão{% if meteo.previsao_24h_zona %} · {{ meteo.previsao_24h_zona }}{% endif %}</p>
-  </article>
+          <!-- Monitoramento Meteorológico -->
+          <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div>
+                <div class="mb-4 flex items-center gap-4">
+                  <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-tealsoft text-brand-teal">
+                    <i data-lucide="cloud-rain" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <h2 class="text-lg font-bold text-slate-900">Monitoramento Meteorológico</h2>
+                    <p class="text-sm text-slate-500">Chuva: {{ meteo.fonte_chuva|default:"CEMADEN/MCTIC" }} · Previsão: Open-Meteo</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  {% if not meteo %}
+                  <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"><i data-lucide="help-circle" class="w-3 h-3"></i> Sem dados</span>
+                  {% elif meteo.desatualizado %}
+                  <span class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800"><i data-lucide="clock" class="w-3 h-3"></i> Desatualizado há {{ meteo.idade_horas }}h</span>
+                  {% else %}
+                  <span class="inline-flex items-center gap-1 rounded-md bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800"><i data-lucide="check-circle-2" class="w-3 h-3"></i> Atualizado</span>
+                  {% endif %}
+                </div>
+              </div>
 
-  <article class="dash-card rounded-2xl border bg-white p-5 shadow-sm {% if mare.proxima_alta %}border-amber-300{% else %}border-slate-200{% endif %}">
-    <div class="flex items-center justify-between">
-      <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="waves" class="h-4 w-4 text-teal-600"></i> Próxima maré cheia</p>
-      <button type="button" data-ajuda="Com a maré alta, a água da chuva demora a escoar pelos canais e rios. Chuva forte + maré alta = mais risco de alagamento." class="text-slate-400 hover:text-brand-navy" aria-label="O que é isso?"><i data-lucide="info" class="h-4 w-4"></i></button>
-    </div>
-    <p class="mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{% if mare %}{{ mare.proxima_nivel|floatformat:2 }}{% else %}--{% endif %}<span class="ml-1 text-base font-semibold text-slate-400">m</span></p>
-    {% if mare %}
-    <p class="flex items-center gap-1 text-sm font-bold {% if mare.proxima_alta %}text-amber-700{% else %}text-teal-700{% endif %}">
-      {% if mare.proxima_alta %}Maré alta{% else %}Maré normal{% endif %}</p>
-    <p class="mt-4 flex items-center gap-1.5 text-sm text-slate-600"><i data-lucide="clock" class="h-4 w-4 text-slate-400"></i> {{ mare.proxima_quando }}</p>
-    {% else %}
-    <p class="text-sm font-bold text-slate-400">Sem previsão</p>
-    {% endif %}
-    <p class="fonte mt-auto border-t border-slate-100 pt-2"><a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener">Open-Meteo Marine</a> — modelo de maré, litoral do Recife</p>
-  </article>
+              <div class="grid gap-4 sm:grid-cols-2 xl:min-w-[48rem] xl:grid-cols-4">
+                <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 transition-colors hover:bg-slate-100">
+                  <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <i data-lucide="cloud-rain" class="w-4 h-4 text-brand-teal"></i> Medido (24h)
+                  </div>
+                  <strong class="mt-2 block text-3xl font-extrabold text-slate-900">{% if meteo.chuva_24h is not None %}{{ meteo.chuva_24h|floatformat:1 }}{% else %}--{% endif %}<span class="text-base font-semibold text-slate-500 ml-1">mm</span></strong>
+                  <p class="mt-2 text-xs font-bold text-slate-700">{{ meteo.chuva_24h_classe|default:"-" }}</p>
+                  <p class="text-[11px] text-slate-500">{{ meteo.chuva_24h_zona|default:"-" }}</p>
+                </div>
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-5 transition-colors hover:bg-blue-100/50">
+                  <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-700">
+                    <i data-lucide="cloud-drizzle" class="w-4 h-4"></i> Previsão (24h)
+                  </div>
+                  <strong class="mt-2 block text-3xl font-extrabold text-blue-900">{% if meteo.previsao_24h is not None %}{{ meteo.previsao_24h|floatformat:1 }}{% else %}--{% endif %}<span class="text-base font-semibold text-blue-700 ml-1">mm</span></strong>
+                  <p class="mt-2 text-xs font-bold text-blue-900">{{ meteo.previsao_24h_classe|default:"-" }}</p>
+                  <p class="text-[11px] text-blue-700">{% if meteo.previsao_24h is not None %}{{ meteo.previsao_24h_zona }}{% else %}aguardando modelo{% endif %}</p>
+                </div>
+                <div class="rounded-xl border border-slate-100 bg-slate-50 p-5 transition-colors hover:bg-slate-100">
+                  <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <i data-lucide="thermometer-sun" class="w-4 h-4 text-orange-500"></i> Temperatura
+                  </div>
+                  <strong class="mt-2 block text-3xl font-extrabold text-slate-900">{% if meteo.temp_min is not None %}{{ meteo.temp_min|floatformat:0 }}–{{ meteo.temp_max|floatformat:0 }}{% else %}--{% endif %}<span class="text-base font-semibold text-slate-500 ml-1">°C</span></strong>
+                  <p class="mt-2 text-xs text-slate-500">Mínima e Máxima</p>
+                </div>
+                <div class="rounded-xl border p-5 transition-colors {% if mare.proxima_alta %}border-amber-200 bg-amber-50 hover:bg-amber-100/50{% else %}border-slate-100 bg-slate-50 hover:bg-slate-100{% endif %}"
+                     title="Altura em relação ao nível médio do mar. Modelo Open-Meteo, célula ~16 km mar adentro.">
+                  <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <i data-lucide="waves" class="w-4 h-4 {% if mare.proxima_alta %}text-amber-600{% else %}text-blue-500{% endif %}"></i> Maré Cheia
+                  </div>
+                  <strong class="mt-2 block text-3xl font-extrabold text-slate-900">{% if mare %}{{ mare.proxima_nivel|floatformat:2 }}{% else %}--{% endif %}<span class="text-base font-semibold text-slate-500 ml-1">m</span></strong>
+                  <p class="mt-2 text-xs font-bold {% if mare.proxima_alta %}text-amber-800{% else %}text-slate-700{% endif %}">{% if mare %}{% if mare.proxima_alta %}Sizígia (Alta){% else %}Normal{% endif %}{% else %}-{% endif %}</p>
+                  <p class="text-[11px] text-slate-500">{% if mare %}{{ mare.proxima_quando }}{% else %}rode <code>python -m etl mare</code>{% endif %}</p>
+                </div>
+              </div>
+            </div>
+          </section>
 
-  <article class="dash-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="flex items-center justify-between">
-      <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="bug" class="h-4 w-4 text-emerald-600"></i> Dengue e similares</p>
-      <button type="button" data-ajuda="Casos novos estimados na última semana em todo o Recife (dengue, chikungunya e zika — fonte InfoDengue). Depois de chuvas, a água parada favorece o mosquito." class="text-slate-400 hover:text-brand-navy" aria-label="O que é isso?"><i data-lucide="info" class="h-4 w-4"></i></button>
-    </div>
-    {% if arboviroses %}
-    <p class="mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{{ arboviroses.estimados }}<span class="ml-1 text-base font-semibold text-slate-400">casos</span></p>
-    <p class="flex items-center gap-2 text-sm">
-      <span class="rounded-md px-2 py-0.5 text-xs font-bold {% if arboviroses.nivel == 4 %}bg-red-100 text-red-800{% elif arboviroses.nivel == 3 %}bg-orange-100 text-orange-800{% elif arboviroses.nivel == 2 %}bg-yellow-100 text-yellow-800{% else %}bg-green-100 text-green-800{% endif %}">{{ arboviroses.nivel_nome }}</span>
-      {% if arboviroses.variacao_pct is not None %}
-      <span class="text-xs font-semibold {% if arboviroses.variacao_pct > 0 %}text-red-700{% else %}text-green-700{% endif %}">{% if arboviroses.variacao_pct > 0 %}+{% endif %}{{ arboviroses.variacao_pct }}% vs. ano passado</span>
-      {% endif %}
-    </p>
-    <p class="mt-4 text-sm text-slate-600">Semana de {{ arboviroses.inicio|date:"d/m" }} a {{ arboviroses.fim|date:"d/m" }}</p>
-    {% else %}
-    <p class="mt-2 text-4xl font-extrabold text-slate-300">--</p>
-    {% endif %}
-    <p class="fonte mt-auto border-t border-slate-100 pt-2"><a href="https://info.dengue.mat.br" target="_blank" rel="noopener">InfoDengue</a> — Fiocruz/FGV, casos estimados</p>
-  </article>
-</section>
+          {% include "painel/_matriz.html" %}
 
-{# ═══════════ 3. DISTRITOS + ALERTAS ═══════════ #}
-<div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-  <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <div>
-        <h2 class="text-lg font-bold text-slate-900">Distritos</h2>
-        <p class="text-sm text-slate-500">Os mais graves aparecem primeiro. Clique para ver o motivo.</p>
-        <p class="fonte mt-1"><a href="https://www.gov.br/cemaden/" target="_blank" rel="noopener">CEMADEN</a> (choveu) ·
-          <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (vai chover)</p>
-      </div>
-      <a href="{% url 'situacao_csv' %}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="download" class="h-3.5 w-3.5"></i> Planilha</a>
-    </div>
-    {% if situacao %}
-    <div id="grade-distritos" class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"></div>
-    {% else %}
-    <div class="grid h-32 place-items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">Sem dados por distrito.</div>
-    {% endif %}
-  </section>
+          <!-- Gráficos e Avisos -->
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
 
-  <aside class="flex flex-col gap-4">
-    {% if avisos %}
-    <div class="rounded-2xl border border-orange-200 bg-orange-50 p-5">
-      <h2 class="flex items-center gap-2 text-sm font-bold text-orange-800"><i data-lucide="radio" class="h-4 w-4"></i> Aviso oficial do INMET</h2>
-      {% for a in avisos %}
-      <div class="mt-3 rounded-lg bg-white/70 p-3">
-        <p class="text-sm font-bold text-slate-900">{{ a.evento }} <span class="ml-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase {% if a.nivel == 3 %}bg-red-100 text-red-800{% elif a.nivel == 2 %}bg-orange-100 text-orange-800{% else %}bg-yellow-100 text-yellow-800{% endif %}">{{ a.severidade }}</span></p>
-        <p class="mt-1 text-xs text-slate-600">{{ a.inicio|date:"d/m H:i" }} a {{ a.fim|date:"d/m H:i" }}{% if a.link %} · <a class="font-semibold underline" href="{{ a.link }}" target="_blank" rel="noopener">ver aviso</a>{% endif %}</p>
-      </div>
-      {% endfor %}
-      <p class="fonte mt-3"><a href="https://alertas2.inmet.gov.br" target="_blank" rel="noopener">INMET</a> — Instituto Nacional de Meteorologia</p>
-    </div>
-    {% endif %}
+            <section class="rounded-xl border border-slate-200 bg-white min-w-0 p-6 shadow-sm">
+              <div class="mb-6 flex items-center gap-4">
+                <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-tealsoft text-brand-teal">
+                  <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900">Próximas 48h — Chuva × Maré</h2>
+                  <p class="text-sm text-slate-500">Faixas cinza: noite (18h às 6h) · Linha tracejada: limiar de maré alta</p>
+                </div>
+              </div>
+              {% if proximas_48h %}
+              <div class="relative h-80 w-full rounded-lg border border-slate-100 bg-slate-50/50 p-2">
+                <canvas id="grafico48h"></canvas>
+              </div>
+              {{ proximas_48h|json_script:"dados-48h" }}
+              {% else %}
+              <div class="grid h-80 place-items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-sm font-medium text-slate-500">
+                Sem previsão — rode <code class="mx-1 rounded bg-slate-200 px-1 py-0.5">python -m etl previsao mare</code>
+              </div>
+              {% endif %}
+            </section>
 
-    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 class="flex items-center gap-2 text-sm font-bold text-slate-800"><i data-lucide="bell-ring" class="h-4 w-4 text-brand-teal"></i> Alertas sugeridos</h2>
-      {% if alertas is None %}
-      <p class="mt-3 text-sm text-slate-500">Sem dados para avaliar.</p>
-      {% elif alertas %}
-      <div class="mt-3 flex flex-col gap-2">
-        {% for a in alertas|slice:":3" %}
-        <div class="rounded-lg border-l-4 bg-slate-50 px-3 py-2 {% if a.nivel == 'ALTO' %}border-red-500{% else %}border-orange-400{% endif %}">
-          <p class="text-sm font-bold text-slate-900">{{ a.zona }} · {{ a.tipo }}</p>
-          <p class="text-xs {% if a.nivel == 'ALTO' %}text-red-700{% else %}text-orange-700{% endif %}">Risco {{ a.nivel|lower }}</p>
-        </div>
-        {% endfor %}
-      </div>
-      {% if alertas|length > 3 %}<p class="mt-2 text-xs text-slate-500">e mais {{ alertas|length|add:"-3" }}…</p>{% endif %}
-      {% else %}
-      <p class="mt-3 flex items-center gap-2 text-sm text-green-700"><i data-lucide="check-circle" class="h-4 w-4"></i> Nenhum alerta. Tudo dentro do normal.</p>
-      {% endif %}
-      <div class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
-        <a href="{% url 'alertas' %}" class="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs font-semibold text-brand-navy hover:bg-slate-100">
-          {{ alertas_status.aberto|default:"0" }} em aberto →</a>
-        <a href="{% url 'acoes' %}" class="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs font-semibold text-brand-navy hover:bg-slate-100">
-          {{ acoes_andamento|default:"0" }} ações em campo →</a>
-      </div>
-      <p class="fonte mt-3">regras do Sentinela sobre chuva (CEMADEN e Open-Meteo) e maré · alertas e ações: registros da equipe no sistema</p>
-    </div>
-  </aside>
-</div>
+            <aside class="flex flex-col gap-5">
+              <!-- Avisos INMET -->
+              <div class="rounded-xl border {% if avisos %}border-orange-200 bg-orange-50{% else %}border-slate-200 bg-white shadow-sm{% endif %} p-6">
+                <h2 class="flex items-center gap-2 text-sm font-bold uppercase tracking-wide {% if avisos %}text-orange-800{% else %}text-slate-500{% endif %}">
+                  <i data-lucide="radio" class="w-4 h-4"></i> Avisos Oficiais (INMET)
+                </h2>
+                <div class="mt-4 flex flex-col gap-3">
+                  {% for a in avisos %}
+                  <div class="rounded-lg bg-white/60 p-3 shadow-sm">
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide {% if a.nivel == 3 %}bg-red-100 text-red-800{% elif a.nivel == 2 %}bg-orange-100 text-orange-800{% else %}bg-yellow-100 text-yellow-800{% endif %}">{{ a.severidade }}</span>
+                    <p class="mt-2 text-sm font-bold text-slate-900">{{ a.evento }}</p>
+                    <p class="mt-1 text-xs text-slate-600">{{ a.inicio|date:"d/m H:i" }} a {{ a.fim|date:"d/m H:i" }}{% if a.link %} · <a class="font-semibold underline hover:text-brand-navy" href="{{ a.link }}" target="_blank" rel="noopener">Ver aviso</a>{% endif %}</p>
+                  </div>
+                  {% empty %}
+                  <p class="text-sm text-slate-500">Nenhum aviso em vigor para o Recife.</p>
+                  {% endfor %}
+                </div>
+              </div>
 
-{# ═══════════ 4. GRÁFICOS (um de cada vez) ═══════════ #}
-<section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-  <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-    <h2 class="text-lg font-bold text-slate-900">Gráficos</h2>
-    <div class="flex flex-wrap items-center gap-2">
-      <div id="abas-graficos" class="inline-flex flex-wrap rounded-lg bg-slate-100 p-1 text-sm font-semibold text-slate-500" role="tablist">
-        {% if proximas_48h %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="48h" role="tab">Próximas 48h</button>{% endif %}
-        {% if chuva_diaria %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="historico" role="tab">Últimos dias</button>{% endif %}
-        {% if situacao %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="distritos" role="tab">Por distrito</button>{% endif %}
-        {% if painel.arbo_semanas %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="arbo" role="tab">Dengue</button>{% endif %}
-        {% if painel.demanda %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="demanda" role="tab">Atendimentos</button>{% endif %}
-        {% if painel.sazonalidade %}<button type="button" class="aba-grafico rounded-md px-3 py-1.5" data-aba="sazonal" role="tab">Época do ano</button>{% endif %}
-      </div>
-      <button type="button" id="btn-tabela" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
-        <i data-lucide="table" class="h-3.5 w-3.5"></i> <span>Ver tabela</span></button>
-    </div>
-  </div>
+              <!-- Alertas do Sistema -->
+              <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm flex-1">
+                <h2 class="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-800">
+                  <i data-lucide="cpu" class="w-4 h-4 text-brand-teal"></i> Gatilhos do Sistema
+                </h2>
+                <div class="mt-4">
+                  {% if alertas is None %}
+                  <p class="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">Sem dados meteorológicos para avaliar.</p>
+                  {% elif alertas %}
+                  <div class="flex flex-col gap-3">
+                    {% for a in alertas %}
+                    <div class="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="inline-flex items-center rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide {% if a.nivel == 'ALTO' %}bg-red-100 text-red-800{% else %}bg-amber-100 text-amber-800{% endif %}">{{ a.nivel }}</span>
+                        <span class="text-xs font-semibold text-slate-500">{{ a.zona }}</span>
+                      </div>
+                      <h3 class="mt-2 text-sm font-bold text-slate-900">Risco de {{ a.tipo|lower }}</h3>
+                      <p class="mt-1 text-xs text-slate-600">{{ a.motivo }}</p>
+                    </div>
+                    {% endfor %}
+                  </div>
+                  {% else %}
+                  <div class="flex flex-col items-center justify-center rounded-lg border border-green-100 bg-green-50 p-6 text-center">
+                    <i data-lucide="check-circle" class="w-8 h-8 text-green-500 mb-2"></i>
+                    <p class="text-sm font-medium text-green-800">Tudo calmo. Previsão de chuva e maré dentro da normalidade.</p>
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+            </aside>
+          </div>
 
-  <p id="grafico-explicacao" class="mb-3 text-sm text-slate-600"></p>
-  <div id="grafico-controles" class="mb-3 flex flex-wrap gap-2 text-xs"></div>
-  <div id="area-grafico" class="relative h-80"><canvas id="grafico-principal"></canvas></div>
-  <div id="area-tabela" class="hidden max-h-80 overflow-auto"></div>
-  <p id="grafico-legenda" class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"></p>
-  <p id="grafico-fonte" class="fonte mt-2 border-t border-slate-100 pt-2"></p>
-  {% if not proximas_48h and not chuva_diaria and not situacao %}
-  <p class="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">Ainda não há dados para os gráficos.</p>
-  {% endif %}
-</section>
+          <!-- Histórico Diário -->
+          <section class="mt-6 rounded-xl border border-slate-200 bg-white min-w-0 p-6 shadow-sm">
+              <div class="mb-6 flex items-center gap-4">
+                <div class="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                  <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900">Histórico de Chuva — Últimos 14 dias</h2>
+                  <p class="text-sm text-slate-500">Média dos pluviômetros (barras) e pior leitura do dia (linha).</p>
+                </div>
+              </div>
 
-{# ═══════════ GAVETA DO DISTRITO ═══════════ #}
-<div id="gaveta-fundo" class="fixed inset-0 z-40 hidden bg-brand-navy/40"></div>
-<aside id="gaveta-distrito" class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md translate-x-full flex-col bg-white shadow-2xl transition-transform duration-300"
-       role="dialog" aria-modal="true" aria-labelledby="gaveta-titulo">
-  <div id="gaveta-topo" class="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
-    <div>
-      <h2 id="gaveta-titulo" class="text-2xl font-extrabold text-slate-900">--</h2>
-      <div id="gaveta-nivel" class="mt-2"></div>
-    </div>
-    <button type="button" id="gaveta-fechar" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Fechar"><i data-lucide="x" class="h-5 w-5"></i></button>
-  </div>
-  <div id="gaveta-corpo" class="flex-1 space-y-5 overflow-y-auto p-5"></div>
-  <div class="border-t border-slate-200 p-4">
-    <p class="fonte mb-3"><a href="https://www.gov.br/cemaden/" target="_blank" rel="noopener">CEMADEN</a> (choveu, últimos 3 dias) ·
-      <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (vai chover) ·
-      <a href="http://dados.recife.pe.gov.br" target="_blank" rel="noopener">Defesa Civil do Recife</a> (atendimentos, 2014–2024)</p>
-    <a id="gaveta-mapa" href="{% url 'mapa' %}" class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-navy/90">
-      <i data-lucide="map" class="h-4 w-4"></i> Ver no mapa</a>
-  </div>
-</aside>
-
-{# ═══════════ GUIA "COMO LER" ═══════════ #}
-<div id="modal-ajuda" class="fixed inset-0 z-50 hidden items-center justify-center bg-brand-navy/50 p-4" role="dialog" aria-modal="true" aria-labelledby="ajuda-titulo">
-  <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-    <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-      <h2 id="ajuda-titulo" class="text-lg font-bold text-brand-navy">Como ler este painel</h2>
-      <button type="button" class="fechar-ajuda rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Fechar"><i data-lucide="x" class="h-5 w-5"></i></button>
-    </div>
-    <div class="space-y-5 px-6 py-5 text-sm leading-relaxed text-slate-700">
-      <div>
-        <p class="font-bold text-slate-900">1. Olhe o quadro colorido do topo</p>
-        <p class="mt-1">Ele diz em uma frase se é preciso agir e onde.</p>
-        <ul class="mt-2 space-y-1.5">
-          <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-red-600"></span><strong>Vermelho</strong> — risco alto, preparar resposta.</li>
-          <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-orange-400"></span><strong>Laranja</strong> — atenção, acompanhar de perto.</li>
-          <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-green-600"></span><strong>Verde</strong> — tudo dentro do normal.</li>
-          <li class="flex items-center gap-2"><span class="size-3 rounded-full bg-slate-300"></span><strong>Cinza</strong> — sem dado (não quer dizer que está tudo bem).</li>
-        </ul>
-      </div>
-      <div>
-        <p class="font-bold text-slate-900">2. Chuva em milímetros</p>
-        <p class="mt-1">1 mm = 1 litro de água por metro quadrado. No Recife, <strong>acima de 18,6 mm em um dia</strong> já costuma haver alagamentos e deslizamentos; acima de 55,3 mm é muito grave. A régua embaixo do número mostra a faixa.</p>
-      </div>
-      <div>
-        <p class="font-bold text-slate-900">3. Por que a maré importa</p>
-        <p class="mt-1">Com a maré alta, a água da chuva não consegue escoar para o mar. Chuva forte + maré alta = mais alagamento.</p>
-      </div>
-      <div>
-        <p class="font-bold text-slate-900">4. Para saber mais</p>
-        <p class="mt-1">Clique em um distrito para ver o motivo da cor. Os gráficos ficam no fim da página, um por aba. O botão “Ver tabela” mostra os números exatos.</p>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div id="ajuda-flutuante" class="pointer-events-none fixed z-[60] hidden max-w-[260px] rounded-lg bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl" role="tooltip"></div>
-
-{{ painel|json_script:"dados-painel" }}
+              {% if chuva_diaria %}
+              <div class="relative h-72 w-full">
+                <canvas id="graficoChuva"></canvas>
+              </div>
+              {{ chuva_diaria|json_script:"dados-chuva-diaria" }}
+              {% else %}
+              <div class="grid h-72 place-items-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-sm font-medium text-slate-500">
+                Sem dados de chuva — rode <code class="mx-1 rounded bg-slate-200 px-1 py-0.5">python -m etl cemaden</code>
+              </div>
+              {% endif %}
+          </section>
+      
 {% endblock %}
 
 {% block scripts %}

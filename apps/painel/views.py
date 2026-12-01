@@ -1,27 +1,15 @@
 """Dashboard: situação do dia."""
 
 import logging
-import statistics
-from datetime import timedelta
-from datetime import timezone as dt_timezone
-from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.shortcuts import render
 from pymongo.errors import PyMongoError
-from dominio import limiares
-from dominio.mare import preamares
 import csv
 
 from django.http import HttpResponse
 
-from apps.alertas.models import AcaoResposta, Alerta
+from apps.alertas.models import AcaoResposta
 from apps.painel.saude import saude_dos_dados
-from apps.painel.situacao import resumo_geral, situacao_por_distrito
-from apps.fontes import painel_chuva
-from apps.fontes.resumo_mare import resumo_mare
-from apps.fontes.repositorios import arboviroses as repo_arboviroses
-from apps.fontes.repositorios import mare as repo_mare
-from apps.fontes.repositorios import referencia as repo_referencia
-from apps.fontes.repositorios.conexao import BANCO, get_mongo_client
+from apps.painel.situacao import situacao_por_distrito
 
 logger = logging.getLogger(__name__)
 
@@ -77,14 +65,9 @@ def dashboard(request):
         em_andamento = AcaoResposta.objects.filter(status=AcaoResposta.Status.ANDAMENTO)
         contexto["acoes_andamento"] = em_andamento.count()
         contexto["equipes_mobilizadas"] = em_andamento.values("equipe").distinct().count()
-        contexto["alertas_status"] = {
-            s.value: Alerta.objects.filter(status=s).count()
-            for s in (Alerta.Status.ABERTO, Alerta.Status.MONITORANDO)
-        }
     except Exception:  # noqa: BLE001 - o dashboard nunca cai por causa do PostgreSQL
         logger.exception("Falha ao consultar o PostgreSQL para o dashboard")
 
-    _enriquecer_dashboard(contexto)
     return render(request, "painel/dashboard.html", contexto)
 
 
@@ -258,8 +241,10 @@ def calendario(request):
     except PyMongoError:
         logger.exception("Falha ao ler o calendário de risco")
         erro = True
+    from apps.painel import graficos
     return render(request, "painel/calendario.html",
-                  {"linhas": linhas, "meses": MESES_CURTOS, "erro": erro, "demanda": demanda})
+                  {"linhas": linhas, "meses": MESES_CURTOS, "erro": erro, "demanda": demanda,
+                   "graficos_demanda": graficos.demanda_calendario()})
 
 
 def _demanda_da_semana():
@@ -298,4 +283,3 @@ def calendario_csv(request):
         w.writerow([m["distrito"], m["mes"], m["media_dia"], m["indice"], m["ano_calmo"], m["media_ano_calmo"],
                     m["ano_intenso"], m["media_ano_intenso"]])
     return resposta
-
