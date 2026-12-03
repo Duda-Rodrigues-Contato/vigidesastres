@@ -3,13 +3,19 @@
 import logging
 from django.shortcuts import render
 from pymongo.errors import PyMongoError
+from dominio import limiares
 import csv
 
 from django.http import HttpResponse
 
-from apps.alertas.models import AcaoResposta
+from apps.alertas.models import AcaoResposta, Alerta
 from apps.painel.saude import saude_dos_dados
-from apps.painel.situacao import situacao_por_distrito
+from apps.painel.situacao import resumo_geral, situacao_por_distrito
+from apps.fontes import painel_chuva
+from apps.fontes.resumo_mare import resumo_mare
+from apps.fontes.repositorios import arboviroses as repo_arboviroses
+from apps.fontes.repositorios import referencia as repo_referencia
+from apps.fontes.repositorios.conexao import BANCO, get_mongo_client
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +71,14 @@ def dashboard(request):
         em_andamento = AcaoResposta.objects.filter(status=AcaoResposta.Status.ANDAMENTO)
         contexto["acoes_andamento"] = em_andamento.count()
         contexto["equipes_mobilizadas"] = em_andamento.values("equipe").distinct().count()
+        contexto["alertas_status"] = {
+            s.value: Alerta.objects.filter(status=s).count()
+            for s in (Alerta.Status.ABERTO, Alerta.Status.MONITORANDO)
+        }
     except Exception:  # noqa: BLE001 - o dashboard nunca cai por causa do PostgreSQL
         logger.exception("Falha ao consultar o PostgreSQL para o dashboard")
 
+    _enriquecer_dashboard(contexto)
     return render(request, "painel/dashboard.html", contexto)
 
 

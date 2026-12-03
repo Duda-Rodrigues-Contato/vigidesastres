@@ -81,9 +81,13 @@ def chuva_diaria(dias=14):
     """Gráfico dos 14 dias: barras com a média das estações, linha com a pior estação.
 
     Dia sem nenhuma leitura fica vazio (lacuna), não zero. "hoje" é parcial.
+    Se a coleta parou, a janela termina no último dia com leitura (e não em hoje),
+    para o gráfico nunca aparecer vazio só porque o ETL atrasou.
     """
     hoje = _agora().astimezone(RECIFE).date()
-    primeiro = hoje - timedelta(days=dias - 1)
+    ultima = repo_chuva.ultima_leitura()
+    fim = min(hoje, (_utc(ultima) - timedelta(minutes=1)).astimezone(RECIFE).date()) if ultima else hoje
+    primeiro = fim - timedelta(days=dias - 1)
     inicio = datetime.combine(primeiro, datetime.min.time(), RECIFE)
     leituras = repo_chuva.leituras_desde(inicio)
     if not leituras:
@@ -103,8 +107,9 @@ def chuva_diaria(dias=14):
         media.append(round(sum(valores) / len(valores), 1) if valores else None)
         maxima.append(round(max(valores), 1) if valores else None)
     rotulos = [d.strftime("%d/%m") for d in datas]
-    rotulos[-1] = "hoje"
-    return {"rotulos": rotulos, "series": [
+    if fim == hoje:
+        rotulos[-1] = "hoje"
+    return {"rotulos": rotulos, "ate": fim.strftime("%d/%m/%Y"), "desatualizado": fim < hoje, "series": [
         {"nome": "Média dos pluviômetros", "valores": media, "tipo": "bar"},
         {"nome": "Pior pluviômetro do dia", "valores": maxima, "tipo": "line"},
     ]}
@@ -129,18 +134,28 @@ def distritos_para_gatilhos():
 
 
 def proximas_48h(distritos, mare):
-    """Chuva prevista (distrito com maior previsão) e maré, hora a hora."""
-    agora = _agora()
-    fim = agora + timedelta(hours=48)
-    pontos = {}
+    """Chuva prevista (distrito com maior previsão) e maré, hora a hora.
+
+    Se a previsão gravada já não cobre as próximas horas (coleta atrasada), mostra as
+    48 h a partir da última coleta, em vez de um gráfico vazio.
+    """
+    inicio = _agora()
     com_previsao = [d for d in distritos if d.get("chuva_prox_24h_mm") is not None]
     distrito = max(com_previsao, key=lambda d: d["chuva_prox_24h_mm"]) if com_previsao else None
-    if distrito:
-        for r in repo_previsao.serie_futura(distrito["codigo"], agora, fim):
-            pontos.setdefault(_utc(r["hora"]), {})["chuva"] = r["chuva_mm"]
+    serie = repo_previsao.serie_futura(distrito["codigo"], inicio, inicio + timedelta(hours=48)) if distrito else []
+    desatualizado = False
+    if distrito and not serie:
+        coletas = [_utc(p["coletado_em"]) for p in repo_previsao.por_distrito() if p.get("coletado_em")]
+        if coletas:
+            inicio, desatualizado = max(coletas), True
+            serie = repo_previsao.serie_futura(distrito["codigo"], inicio, inicio + timedelta(hours=48))
+    fim = inicio + timedelta(hours=48)
+    pontos = {}
+    for r in serie:
+        pontos.setdefault(_utc(r["hora"]), {})["chuva"] = r["chuva_mm"]
     if mare:
         for d in mare["_serie"]:
-            if d["hora"] <= fim:
+            if inicio < d["hora"] <= fim:
                 pontos.setdefault(d["hora"], {})["mare"] = d["nivel_m"]
     if not pontos:
         return None
@@ -151,6 +166,7 @@ def proximas_48h(distritos, mare):
         "mare": [pontos[h].get("mare") for h in horas],
         "limiar_mare": mare["limiar_alta"] if mare else None,
         "zona": distrito["nome"] if distrito else None,
+        "desatualizado": desatualizado,
     }
 
 

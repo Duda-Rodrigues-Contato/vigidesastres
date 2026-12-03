@@ -59,6 +59,31 @@ def test_chuva_diaria_media_e_maximo(banco):
     assert 50.0 in maximos or 60.0 in maximos                          # o pico de A aparece
 
 
+@pytest.fixture
+def banco_atrasado(cliente, monkeypatch):
+    """Coleta parada há 5 dias: tudo (leituras, previsão) termina lá atrás."""
+    b = cliente["atrasado"]
+    monkeypatch.setattr(conexao, "banco", lambda: b)
+    coleta = AGORA - timedelta(days=5)
+    b["silver_chuva_estacoes"].insert_one({"codestacao": "A", "nome": "Alto", "distrito_codigo": 3, "ativa": True})
+    b["silver_chuva_leituras"].insert_many([
+        {"codestacao": "A", "datahora": _n(coleta - timedelta(hours=h)), "hora": _n(coleta - timedelta(hours=h)), "chuva_mm": 4.0}
+        for h in (2, 30, 60)])
+    b["gold_previsao_distrito"].insert_one(
+        {"distrito_codigo": 3, "distrito": "DS III", "chuva_prox_24h_mm": 12.0, "coletado_em": _n(coleta)})
+    b["silver_previsao_horaria"].insert_many([
+        {"distrito_codigo": 3, "hora": _n(coleta + timedelta(hours=h)), "chuva_mm": 1.5} for h in range(1, 4)])
+    return b
+
+
+def test_coleta_atrasada_ainda_mostra_os_ultimos_dados(banco_atrasado):
+    r = painel_chuva.chuva_diaria()
+    assert r["desatualizado"] and r["rotulos"][-1] != "hoje"
+    assert r["series"][0]["valores"][-1] is not None          # o último dia do gráfico tem dado
+    p = painel_chuva.proximas_48h(painel_chuva.distritos_para_gatilhos(), None)
+    assert p["desatualizado"] and p["chuva"] == [1.5, 1.5, 1.5]
+
+
 def test_geojson_do_mapa(banco):
     poligono = {"type": "Polygon", "coordinates": [[[-34.95, -8.1], [-34.85, -8.1], [-34.85, -8.0], [-34.95, -8.1]]]}
     g = painel_chuva.chuva_por_distrito_geojson([{"properties": {"cdistscodi": 3}, "geometry": poligono},
