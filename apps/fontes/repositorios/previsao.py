@@ -30,3 +30,15 @@ def calor_futuro(inicio, fim):
         {"$match": {"hora": {"$gt": naive(inicio), "$lte": naive(fim)}, "indice_calor_c": {"$ne": None}}},
         {"$group": {"_id": "$hora", "indice": {"$max": "$indice_calor_c"}, "temperatura": {"$max": "$temperatura_c"}}},
         {"$sort": {"_id": 1}}]))
+
+
+def horarias(inicio, fim):
+    """Previsão hora a hora de todos os distritos entre `inicio` e `fim`, com a hora em UTC (com fuso)."""
+    def naive(dt):
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    linhas = conexao.banco()[SILVER].find(
+        {"hora": {"$gt": naive(inicio), "$lte": naive(fim)}},
+        {"_id": 0, "distrito": 1, "hora": 1, "chuva_mm": 1, "temperatura_c": 1, "umidade_pct": 1, "indice_calor_c": 1})
+    return [{"distrito": l["distrito"], "hora": l["hora"].replace(tzinfo=timezone.utc), "chuva": l.get("chuva_mm"),
+             "temperatura": l.get("temperatura_c"), "umidade": l.get("umidade_pct"), "indice": l.get("indice_calor_c")}
+            for l in linhas]

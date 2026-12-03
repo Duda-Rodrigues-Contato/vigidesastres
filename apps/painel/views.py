@@ -358,3 +358,17 @@ def calendario_csv(request):
         w.writerow([m["distrito"], m["mes"], m["media_dia"], m["indice"], m["ano_calmo"], m["media_ano_calmo"],
                     m["ano_intenso"], m["media_ano_intenso"]])
     return resposta
+
+
+def analises(request):
+    """Página Análises: os gráficos com troca de distrito (dados em apps/painel/analises.py)."""
+    from apps.painel import analises as dados_analises
+
+    try:
+        saude = saude_dos_dados()
+    except Exception:  # noqa: BLE001
+        logger.exception("Falha ao ler a saúde dos dados")
+        saude = None
+    contexto = {"saude": saude, **dados_analises.todos()}
+    contexto["erro_banco"] = not any(contexto.get(k) for k in ("calor", "chuva_prevista", "chuva_30", "arbo"))
+    return render(request, "painel/analises.html", contexto)

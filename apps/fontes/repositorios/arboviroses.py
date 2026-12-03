@@ -54,3 +54,9 @@ def semanas_dois_anos():
         return []
     return list(colecao.find({"ano": {"$gte": ultimo["ano"] - 1}},
                              {"_id": 0, "ano": 1, "semana": 1, "estimados": 1, "nivel": 1}).sort("se", 1))
+
+
+def todas_as_semanas():
+    """Todas as semanas da cidade desde o início do histórico (para o canal endêmico)."""
+    return list(conexao.banco()[GOLD_SEMANA_CIDADE].find(
+        {}, {"_id": 0, "ano": 1, "semana": 1, "estimados": 1}).sort("se", 1))

@@ -11,6 +11,9 @@
 <a href="{% url 'calendario' %}" data-tooltip="Calendário" class="flex h-11 items-center gap-3 rounded-md border-l-4 px-3 text-sm font-semibold transition-colors {% if current == 'calendario' %}border-brand-orange bg-white/10 text-white{% else %}border-transparent text-slate-300 hover:bg-white/5 hover:text-white{% endif %}">
   <i data-lucide="calendar-range" class="h-5 w-5"></i><span class="sidebar-text">Calendário</span>
 </a>
+<a href="{% url 'analises' %}" data-tooltip="Análises" class="flex h-11 items-center gap-3 rounded-md border-l-4 px-3 text-sm font-semibold transition-colors {% if current == 'analises' %}border-brand-orange bg-white/10 text-white{% else %}border-transparent text-slate-300 hover:bg-white/5 hover:text-white{% endif %}">
+  <i data-lucide="chart-line" class="h-5 w-5"></i><span class="sidebar-text">Análises</span>
+</a>
 <a href="{% url 'relatorios' %}" data-tooltip="Relatórios" class="flex h-11 items-center gap-3 rounded-md border-l-4 px-3 text-sm font-semibold transition-colors {% if current == 'relatorios' %}border-brand-orange bg-white/10 text-white{% else %}border-transparent text-slate-300 hover:bg-white/5 hover:text-white{% endif %}">
   <i data-lucide="file-bar-chart" class="h-5 w-5"></i><span class="sidebar-text">Relatórios</span>
 </a>
