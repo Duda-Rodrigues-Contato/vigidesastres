@@ -12,6 +12,7 @@ pytest-django
 utide
 holidays
 pandas
+pyarrow
 scikit-learn
 matplotlib
 xgboost

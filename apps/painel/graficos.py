@@ -88,6 +88,9 @@ def sazonalidade_atendimentos(semanais, previsao_docs, hoje):
             "minimo": [min(v) if v else None for v in serie],
             "maximo": [max(v) if v else None for v in serie],
             "semana_atual": atual, "previsto": previsto,
+            # mês de cada semana (pela quinta-feira, como na ISO) e a semana de hoje, para o eixo e a marca "hoje"
+            "mes_da_semana": [date.fromisocalendar(2025, s, 4).month for s in semanas],
+            "semana_hoje": min(hoje.isocalendar()[1], 52),
             "completa": all(d.get("completa") for d in previsao_docs) if previsao_docs else False}
 
 
@@ -124,6 +127,64 @@ def _data_br(iso):
         return date.fromisoformat(str(iso)[:10]).strftime("%d/%m/%Y")
     except ValueError:
         return iso
+
+
+# 9. A previsão acerta? Previsto x real x média, nas semanas de teste ---------------------------
+def _erro_medio(a, b):
+    pares = [(x, y) for x, y in zip(a, b) if x is not None and y is not None]
+    return round(sum(abs(x - y) for x, y in pares) / len(pares), 1) if pares else None
+
+
+def _serie_comparacao(codigo, nome, real, previsto, normal):
+    erro_modelo, erro_normal = _erro_medio(previsto, real), _erro_medio(normal, real)
+    reais = [v for v in real if v is not None]
+    return {"codigo": codigo, "nome": nome, "real": real, "previsto": previsto, "normal": normal,
+            "media_real": round(sum(reais) / len(reais), 1) if reais else None,
+            "erro_modelo": erro_modelo, "erro_normal": erro_normal,
+            "ganho_pct": round(100 * (1 - erro_modelo / erro_normal)) if erro_modelo is not None and erro_normal else None}
+
+
+def comparacao_demanda(docs, resumo=None):
+    """docs = gold_demanda_avaliacao (um por distrito-semana). Devolve as séries alinhadas por semana,
+    a soma da cidade e o erro médio do modelo e da média histórica, por distrito."""
+    if not docs:
+        return None
+    semanas = sorted({d["inicio_semana"] for d in docs})
+    posicao = {s: i for i, s in enumerate(semanas)}
+    vazio = lambda: [None] * len(semanas)
+    brutos = {}
+    for d in docs:
+        b = brutos.setdefault(d["distrito_codigo"], {"nome": d["distrito"], "real": vazio(),
+                                                     "previsto": vazio(), "normal": vazio()})
+        i = posicao[d["inicio_semana"]]
+        b["real"][i], b["previsto"][i], b["normal"][i] = d.get("real"), d.get("previsto"), d.get("normal")
+
+    def soma(chave):
+        totais = []
+        for i in range(len(semanas)):
+            valores = [b[chave][i] for b in brutos.values()]
+            totais.append(round(sum(valores), 1) if all(v is not None for v in valores) else None)
+        return totais
+
+    distritos = [_serie_comparacao(c, b["nome"], b["real"], b["previsto"], b["normal"]) for c, b in sorted(brutos.items())]
+    cidade = _serie_comparacao(0, "Recife", soma("real"), soma("previsto"), soma("normal"))
+    # o erro "por distrito-semana" é o número oficial da avaliação; sem o resumo gravado, calcula aqui
+    todos_prev = [v for s in distritos for v in s["previsto"]]
+    todos_real = [v for s in distritos for v in s["real"]]
+    todos_norm = [v for s in distritos for v in s["normal"]]
+    erro_modelo = (resumo or {}).get("mae_modelo") or _erro_medio(todos_prev, todos_real)
+    erro_normal = (resumo or {}).get("mae_normal") or _erro_medio(todos_norm, todos_real)
+    return {
+        "semanas": semanas,
+        "rotulos": [_data_br(s)[:5] + "/" + s[2:4] for s in semanas],
+        "series": [cidade, *distritos],
+        "resumo": {"erro_modelo": round(erro_modelo, 1), "erro_normal": round(erro_normal, 1),
+                   "ganho_pct": round(100 * (1 - erro_modelo / erro_normal)) if erro_normal else None,
+                   "anos": (resumo or {}).get("anos") or f"{semanas[0][:4]}–{semanas[-1][:4]}",
+                   "n_semanas": len(semanas), "inicio": _data_br(semanas[0]), "fim": _data_br(semanas[-1]),
+                   "melhor_que_media": sum(1 for s in distritos if (s["ganho_pct"] or 0) > 0),
+                   "total_distritos": len(distritos)},
+    }
 
 
 # 8. Demanda prevista por distrito x normal ----------------------------------------------------
@@ -234,4 +295,6 @@ def demanda_calendario():
     banco = _bloco("banco", conexao.banco)
     return {"sazonalidade": _bloco("sazonalidade", lambda: sazonalidade_atendimentos(
                 _atendimentos_semanais(banco), previsao, date.today())),
-            "por_distrito": _bloco("demanda por distrito", lambda: demanda_por_distrito(previsao))}
+            "por_distrito": _bloco("demanda por distrito", lambda: demanda_por_distrito(previsao)),
+            "comparacao": _bloco("previsto x real", lambda: comparacao_demanda(
+                repo_demanda.avaliacao(), repo_demanda.avaliacao_resumo()))}

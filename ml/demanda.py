@@ -265,6 +265,31 @@ def prever(df, pacote, hoje=None, dados_ate=None):
     return docs
 
 
+def documentos_avaliacao(detalhes):
+    """Previsto x real x normal de cada distrito-semana do teste (2022-2024), para a tela do Calendário.
+
+    São semanas que o modelo NÃO viu no treino: a comparação é honesta."""
+    linhas = [{"distrito_codigo": int(r.distrito_codigo), "distrito": nome_distrito(int(r.distrito_codigo)),
+               "inicio_semana": pd.Timestamp(r.inicio).date().isoformat(), "ano": int(pd.Timestamp(r.inicio).year),
+               "real": float(r.atendimentos), "previsto": round(float(r.previsto), 1),
+               "normal": None if pd.isna(r.normal) else round(float(r.normal), 1)}
+              for r in detalhes["teste"].itertuples()]
+    tabela = {t["versao"]: t for t in detalhes["tabela"]}
+    escolhida, regua_ = tabela[detalhes["escolhida"]], tabela["régua (o normal)"]
+    resumo = [{"versao": detalhes["escolhida"], "aprovado": detalhes["aprovado"],
+               "mae_modelo": round(escolhida["mae"], 2), "mae_normal": round(regua_["mae"], 2),
+               "wape_modelo": round(escolhida["wape"], 4), "wape_normal": round(regua_["wape"], 4),
+               "anos": f"{min(TESTE)}–{max(TESTE)}", "avaliado_em": detalhes["avaliado_em"]}]
+    return linhas, resumo
+
+
+def publicar_avaliacao(destino, detalhes):
+    linhas, resumo = documentos_avaliacao(detalhes)
+    destino.carregar(Carga("gold.demanda_avaliacao", linhas))               # substitui a avaliação anterior
+    destino.carregar(Carga("gold.demanda_avaliacao_resumo", resumo))
+    return len(linhas)
+
+
 def _ler_diario(banco, filtro):
     return pd.DataFrame(list(banco["gold_ml_distrito_dia"].find(
         filtro, {"_id": 0, "distrito_codigo": 1, "data": 1, "atendimentos_reativos": 1, "atendimentos_chuva": 1,
@@ -277,11 +302,20 @@ def main():
     argumentos.add_argument("--prever", action="store_true", help="grava a previsão da semana atual no banco")
     argumentos.add_argument("--ate-ano", type=int, help="com --salvar: treina só até este ano (para demonstração)")
     argumentos.add_argument("--data", help="com --prever: prevê a semana desta data (AAAA-MM-DD), para demonstração")
+    argumentos.add_argument("--publicar-avaliacao", action="store_true",
+                            help="grava no banco o previsto x real x normal do teste já salvo (tela do Calendário)")
     args = argumentos.parse_args()
     destino = obter_destino()
     banco = destino.banco
     arquivo = PASTA_MODELOS / "demanda.joblib"
 
+    if args.publicar_avaliacao:
+        if not AVALIACAO.exists():
+            print("Avaliação ainda não feita: rode python -m ml.demanda")
+            return
+        n = publicar_avaliacao(destino, joblib.load(AVALIACAO))
+        print(f"Avaliação publicada: {n} distrito-semanas de previsto x real x normal")
+        return
     if args.salvar:
         PASTA_MODELOS.mkdir(parents=True, exist_ok=True)
         filtro = {"ano": {"$gte": 2015, "$lte": args.ate_ano}} if args.ate_ano else {"ano": {"$gte": 2015}}
@@ -319,6 +353,7 @@ def main():
     (SAIDA / "resultado_demanda.txt").write_text("\n".join(linhas), encoding="utf-8")
     joblib.dump(detalhes, AVALIACAO)
     print(f"Detalhes para o painel salvos em {AVALIACAO}")
+    print(f"Avaliação publicada no banco: {publicar_avaliacao(destino, detalhes)} distrito-semanas")
 
 
 if __name__ == "__main__":

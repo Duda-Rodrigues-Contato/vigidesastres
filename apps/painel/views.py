@@ -233,29 +233,93 @@ def _tom(indice):
     return "abaixo" if indice >= 0.6 else "baixo"
 
 
+MESES_NOMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+               "outubro", "novembro", "dezembro"]
+TONS = [("muito_alto", "Pico", "2× a média ou mais"), ("alto", "Bem acima", "1,5× a 2× a média"),
+        ("acima", "Acima", "até 1,5× a média"), ("abaixo", "Abaixo", "60% a 100% da média"),
+        ("baixo", "Bem abaixo", "menos de 60% da média")]
+
+
+def _descrever_indice(indice):
+    """0,64 -> '36% abaixo da média'; 1,8 -> '80% acima da média'."""
+    if indice is None:
+        return "sem dado"
+    pct = round((indice - 1) * 100)
+    if abs(pct) < 5:
+        return "na média"
+    return f"{abs(pct)}% {'acima' if pct > 0 else 'abaixo'} da média"
+
+
+def _linha_calendario(celulas, resumo, mes_atual):
+    criticos = set(resumo.get("meses_criticos") or [])
+    maior = max((c["indice"] for c in celulas), default=1) or 1
+    for c in celulas:
+        c.update({
+            "tom": _tom(c["indice"]), "rotulo": MESES_CURTOS[c["mes"] - 1], "nome_mes": MESES_NOMES[c["mes"] - 1],
+            "atual": c["mes"] == mes_atual, "critico": c["mes"] in criticos,
+            "altura": round(100 * c["indice"] / maior, 1), "descricao": _descrever_indice(c["indice"]),
+        })
+    atual = next((c for c in celulas if c["atual"]), None)
+    return {"codigo": celulas[0]["distrito_codigo"], "nome": celulas[0]["distrito"], "celulas": celulas,
+            "resumo": resumo, "atual": atual, "critico_agora": mes_atual in criticos}
+
+
+def _resumo_demanda(demanda):
+    """Totais da semana e a lista de distritos pronta para as barras (maior alta primeiro)."""
+    distritos = [d for d in demanda["distritos"] if d.get("previsto") is not None]
+    if not distritos:
+        return None
+    escala = max(max(d["previsto"], d.get("normal") or 0) for d in distritos) or 1
+    lista = sorted(({**d, "barra_previsto": round(100 * d["previsto"] / escala, 1),
+                     "barra_normal": round(100 * (d.get("normal") or 0) / escala, 1)} for d in distritos),
+                   key=lambda d: d.get("variacao") or 0, reverse=True)
+    previsto = sum(d["previsto"] for d in distritos)
+    normal = sum(d.get("normal") or 0 for d in distritos)
+    return {"previsto": round(previsto), "normal": round(normal),
+            "variacao_pct": round(100 * (previsto - normal) / normal) if normal else None,
+            "acima": [d["distrito"] for d in lista if (d.get("variacao") or 0) >= 0.2], "distritos": lista}
+
+
 def calendario(request):
     """Calendário de risco: em que meses cada distrito mais precisa de equipe."""
+    from datetime import date
+
     from apps.fontes.repositorios import calendario as repo_calendario
-    linhas, erro, demanda = [], False, None
+    from apps.painel import graficos
+
+    mes_atual = date.today().month
+    contexto = {"meses": MESES_CURTOS, "mes_atual": mes_atual, "mes_atual_nome": MESES_NOMES[mes_atual - 1],
+                "tons": TONS, "erro": False, "linhas": [], "cidade": None, "demanda": None}
     try:
-        demanda = _demanda_da_semana()
+        contexto["demanda"] = _demanda_da_semana()
         meses, resumos = repo_calendario.por_mes(), {r["distrito_codigo"]: r for r in repo_calendario.por_distrito()}
         por_distrito = {}
         for m in meses:
-            por_distrito.setdefault(m["distrito_codigo"], []).append({
-                **m, "tom": _tom(m["indice"]), "rotulo": MESES_CURTOS[m["mes"] - 1],
-                "dica": (f"{m['media_dia']} atendimentos/dia em média ({m['indice']}x a média do distrito). "
-                         f"Ano mais calmo: {m['ano_calmo']} ({m['media_ano_calmo']}/dia); "
-                         f"mais intenso: {m['ano_intenso']} ({m['media_ano_intenso']}/dia).")})
+            por_distrito.setdefault(m["distrito_codigo"], []).append(dict(m))
         for codigo, celulas in sorted(por_distrito.items()):
-            linhas.append({"nome": celulas[0]["distrito"], "celulas": celulas, "resumo": resumos.get(codigo, {})})
+            celulas.sort(key=lambda c: c["mes"])
+            linha = _linha_calendario(celulas, resumos.get(codigo, {}), mes_atual)
+            # código 0 = a cidade inteira: vai numa linha à parte, acima dos distritos
+            if codigo == 0:
+                contexto["cidade"] = linha
+            else:
+                contexto["linhas"].append(linha)
     except PyMongoError:
         logger.exception("Falha ao ler o calendário de risco")
-        erro = True
-    from apps.painel import graficos
-    return render(request, "painel/calendario.html",
-                  {"linhas": linhas, "meses": MESES_CURTOS, "erro": erro, "demanda": demanda,
-                   "graficos_demanda": graficos.demanda_calendario()})
+        contexto["erro"] = True
+
+    linhas, cidade = contexto["linhas"], contexto["cidade"]
+    contexto["criticos_agora"] = [l["nome"] for l in linhas if l["critico_agora"]]
+    contexto["mais_intenso_agora"] = max(linhas, key=lambda l: l["atual"]["indice"] if l["atual"] else 0,
+                                         default=None)
+    if contexto["demanda"]:
+        contexto["resumo_demanda"] = _resumo_demanda(contexto["demanda"])
+    if cidade and cidade["atual"]:
+        contexto["cidade_agora"] = {"indice": cidade["atual"]["indice"], "tom": cidade["atual"]["tom"],
+                                    "descricao": cidade["atual"]["descricao"],
+                                    "media_dia": cidade["atual"]["media_dia"]}
+    contexto["graficos_demanda"] = graficos.demanda_calendario()
+    return render(request, "painel/calendario.html", contexto)
 
 
 def _demanda_da_semana():

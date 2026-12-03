@@ -1,0 +1,22 @@
+{% load l10n %}
+<tr class="{% if total %}border-t-2 border-slate-200 bg-slate-50/70 font-bold{% endif %}">
+  <td class="py-2.5 pr-3 font-bold {% if total %}text-brand-navy{% else %}text-slate-900{% endif %}">{% if total %}Recife (soma){% else %}{{ s.nome }}{% endif %}</td>
+  <td class="py-2.5 pr-3 text-right text-slate-700">{{ s.media_real|floatformat:0 }}<span class="text-xs font-normal text-slate-400">/sem.</span></td>
+  <td class="py-2.5 pr-3 text-right font-semibold text-orange-700">±{{ s.erro_modelo|floatformat:0 }}</td>
+  <td class="py-2.5 pr-3 text-right font-semibold text-slate-500">±{{ s.erro_normal|floatformat:0 }}</td>
+  <td class="py-2.5 pr-3">
+    {% widthratio s.erro_modelo s.erro_normal 100 as pct_modelo %}
+    <div class="w-40 space-y-1" title="Barra laranja: erro da previsão · cinza: erro da média (100%)">
+      <div class="h-2 rounded-full bg-slate-100"><div class="h-full rounded-full bg-brand-orange" style="width: {% if pct_modelo|add:0 > 100 %}100{% else %}{{ pct_modelo }}{% endif %}%"></div></div>
+      <div class="h-2 rounded-full bg-slate-300"></div>
+    </div>
+  </td>
+  <td class="py-2.5 text-right">
+    {% if s.ganho_pct is not None %}
+    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold {% if s.ganho_pct > 0 %}bg-teal-50 text-teal-700{% elif s.ganho_pct == 0 %}bg-slate-100 text-slate-600{% else %}bg-red-50 text-red-700{% endif %}">
+      <i data-lucide="{% if s.ganho_pct > 0 %}trending-down{% elif s.ganho_pct == 0 %}equal{% else %}trending-up{% endif %}" class="h-3 w-3"></i>
+      {% if s.ganho_pct > 0 %}{{ s.ganho_pct }}% mais preciso{% elif s.ganho_pct == 0 %}igual à média{% else %}{{ s.ganho_pct|stringformat:"d"|slice:"1:" }}% menos preciso{% endif %}
+    </span>
+    {% else %}—{% endif %}
+  </td>
+</tr>

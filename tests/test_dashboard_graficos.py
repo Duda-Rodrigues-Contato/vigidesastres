@@ -48,6 +48,34 @@ def test_g8_demanda_e_real_so_quando_existe():
     assert g["distritos"] == ["DS I", "DS II"] and g["real"] is None
 
 
+def test_comparacao_previsto_real_media():
+    docs = []
+    for semana, (r1, p1, n1, r2, p2, n2) in [("2024-01-01", (10, 12, 20, 30, 28, 25)),
+                                               ("2024-01-08", (14, 13, 20, 20, 22, 25))]:
+        docs += [{"distrito_codigo": 1, "distrito": "DS I", "inicio_semana": semana, "real": r1, "previsto": p1, "normal": n1},
+                 {"distrito_codigo": 2, "distrito": "DS II", "inicio_semana": semana, "real": r2, "previsto": p2, "normal": n2}]
+    g = graficos.comparacao_demanda(docs)
+    cidade, ds1, ds2 = g["series"]
+    assert cidade["nome"] == "Recife" and cidade["real"] == [40, 34] and cidade["previsto"] == [40, 35]
+    assert ds1["erro_modelo"] == 1.5 and ds1["erro_normal"] == 8.0 and ds1["ganho_pct"] == 81
+    assert g["rotulos"] == ["01/01/24", "08/01/24"] and g["resumo"]["melhor_que_media"] == 2
+    assert g["resumo"]["erro_modelo"] == 1.8 and g["resumo"]["erro_normal"] == 6.5    # média dos 4 distrito-semanas
+    assert graficos.comparacao_demanda([]) is None
+
+
+def test_ml_publica_avaliacao_em_documentos():
+    import pandas as pd
+    from ml import demanda
+    detalhes = {"escolhida": "3", "aprovado": True, "avaliado_em": "x",
+                "tabela": [{"versao": "3", "mae": 18.0, "wape": 0.39}, {"versao": "régua (o normal)", "mae": 25.0, "wape": 0.55}],
+                "teste": pd.DataFrame({"distrito_codigo": [1], "inicio": [pd.Timestamp("2024-05-20")], "atendimentos": [7],
+                                       "previsto": [8.94], "normal": [10.0]})}
+    linhas, resumo = demanda.documentos_avaliacao(detalhes)
+    assert linhas == [{"distrito_codigo": 1, "distrito": "DS I", "inicio_semana": "2024-05-20", "ano": 2024,
+                       "real": 7.0, "previsto": 8.9, "normal": 10.0}]
+    assert resumo[0]["mae_modelo"] == 18.0 and resumo[0]["mae_normal"] == 25.0 and resumo[0]["anos"] == "2022–2024"
+
+
 def test_chuva_prevista_colore_pela_classe():
     g = graficos.chuva_prevista_distritos([{"distrito_codigo": 2, "distrito": "DS II", "chuva_prox_24h_mm": 60},
                                            {"distrito_codigo": 1, "distrito": "DS I", "chuva_prox_24h_mm": 1},
@@ -89,10 +117,15 @@ def test_calendario_mostra_os_graficos_de_demanda(client, monkeypatch):
     monkeypatch.setattr(graficos, "demanda_calendario", lambda: {
         "sazonalidade": graficos.sazonalidade_atendimentos([(2020, 21, 400)], [], date(2026, 11, 27)),
         "por_distrito": graficos.demanda_por_distrito([{"distrito_codigo": 1, "distrito": "DS I", "previsto": 20,
-                                                        "normal": 25, "inicio_semana": "2026-11-23", "fim_semana": "2026-11-29"}])})
+                                                        "normal": 25, "inicio_semana": "2026-11-23", "fim_semana": "2026-11-29"}]),
+        "comparacao": graficos.comparacao_demanda([{"distrito_codigo": 1, "distrito": "DS I", "inicio_semana": "2024-05-20",
+                                                    "real": 7, "previsto": 8, "normal": 12}])})
     from apps.fontes.repositorios import calendario as repo_cal
     monkeypatch.setattr(repo_cal, "por_mes", lambda: [{"distrito_codigo": 1, "distrito": "DS I", "mes": 5, "indice": 1.7,
         "media_dia": 3, "ano_calmo": 2015, "media_ano_calmo": 1, "ano_intenso": 2022, "media_ano_intenso": 6}])
     monkeypatch.setattr(repo_cal, "por_distrito", lambda: [])
     html = client.get("/calendario/").content.decode()
-    assert 'id="d-demanda-distrito"' in html and 'id="d-demanda-ano"' in html and "painel/calendario.js" in html
+    # previsão por distrito virou lista com barras (mais legível que o gráfico); o gráfico do ano continua
+    assert "Previsão por distrito" in html and "DS I" in html and 'id="d-demanda-ano"' in html
+    assert "painel/calendario.js" in html and "Mês a mês, distrito a distrito" in html
+    assert "Previsto × real × média" in html and 'id="d-comparacao"' in html and "80% mais preciso" in html

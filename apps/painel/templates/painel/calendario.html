@@ -1,106 +1,424 @@
 {% extends 'components/app-shell.html' %}
-{% load static %}
+{% load static l10n %}
 
 {% block title %}Calendário de risco{% endblock %}
 {% block page_title %}Calendário de risco{% endblock %}
 
 {% block head_extra %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    .dash-card { transition: box-shadow .2s; }
+    .dash-card:hover { box-shadow: 0 6px 20px -8px rgba(13,59,102,.18); }
+    .fonte { display: block; font-size: 11px; line-height: 1.5; color: #64748b; }
+    .fonte::before { content: "Fonte: "; font-weight: 700; color: #475569; }
+    .num { font-variant-numeric: tabular-nums; }
+    /* mapa de calor: alterna entre atendimentos/dia e "× a média" */
+    #calor .v-indice { display: none; }
+    #calor.modo-indice .v-dia { display: none; }
+    #calor.modo-indice .v-indice { display: inline; }
+    #calor td[data-celula] { cursor: default; transition: transform .12s, box-shadow .12s; }
+    #calor td[data-celula]:hover { transform: scale(1.08); box-shadow: 0 4px 12px -2px rgba(15,23,42,.25); position: relative; z-index: 2; }
+    #calor tbody tr:hover td:first-child { color: #00A896; }
+    .col-atual { box-shadow: inset 0 0 0 2px #0D3B66; }
+    .chip-ativo { background: #0D3B66; color: #fff; border-color: #0D3B66; }
+  </style>
 {% endblock %}
 
 {% block content %}
-<header class="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+
+{# ═══════════ CABEÇALHO ═══════════ #}
+<header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
   <div class="min-w-0">
-    <h1 class="text-2xl font-bold text-slate-900 md:text-3xl">Calendário de risco</h1>
-    <p class="mt-1 text-sm text-slate-500">Em que época do ano cada distrito mais precisa de equipe · atendimentos reativos da Defesa Civil, 2014–2024</p>
+    <h1 class="text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Quando cada distrito mais precisa de equipe?</h1>
+    <p class="mt-1 text-sm text-slate-500">Padrão de atendimentos da Defesa Civil ao longo do ano (2014–2024) e a previsão para esta semana.</p>
   </div>
-  {% if linhas %}<a href="{% url 'calendario_csv' %}" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Baixar planilha</a>{% endif %}
+  <div class="flex shrink-0 gap-2">
+    <button type="button" id="btn-ajuda-cal" aria-expanded="false" aria-controls="ajuda-cal"
+      class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-brand-navy shadow-sm hover:bg-slate-50">
+      <i data-lucide="book-open" class="h-4 w-4"></i> Como ler</button>
+    {% if linhas %}
+    <a href="{% url 'calendario_csv' %}" class="inline-flex items-center gap-2 rounded-lg bg-brand-navy px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-navy/90">
+      <i data-lucide="download" class="h-4 w-4"></i> Planilha</a>
+    {% endif %}
+  </div>
 </header>
 
-{% if erro %}
-<p class="rounded-md bg-red-50 p-4 text-sm text-red-800">Não foi possível ler o calendário no banco.</p>
-{% elif not linhas %}
-<p class="rounded-md bg-slate-50 p-4 text-sm text-slate-600">Calendário ainda não calculado. Rode <code>python -m etl.derivados.calendario</code>.</p>
-{% else %}
-{% if demanda %}
-<section class="mb-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-  <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="font-bold text-slate-900">Previsão de atendimentos · semana de {{ demanda.inicio }} a {{ demanda.fim }}</h2>
-    {% if demanda.demonstracao %}<span class="rounded bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-800">demonstração com semana já conhecida</span>{% endif %}
+{# Ajuda: fechada por padrão #}
+<section id="ajuda-cal" class="mb-5 hidden rounded-2xl border border-brand-teal/30 bg-brand-tealsoft/60 p-5">
+  <div class="grid gap-5 text-sm leading-relaxed text-slate-700 md:grid-cols-3">
+    <div>
+      <p class="flex items-center gap-2 font-bold text-brand-navy"><i data-lucide="life-buoy" class="h-4 w-4 text-brand-teal"></i> O que é "atendimento reativo"</p>
+      <p class="mt-1">Chamado da Defesa Civil depois que o problema aconteceu: deslizamento, alagamento, imóvel em risco, colocação de lona. É o termômetro de quanto a população precisou de ajuda.</p>
+    </div>
+    <div>
+      <p class="flex items-center gap-2 font-bold text-brand-navy"><i data-lucide="palette" class="h-4 w-4 text-brand-teal"></i> Como ler as cores</p>
+      <p class="mt-1">Cada distrito é comparado <strong>com ele mesmo</strong>: vermelho é o mês em que aquele distrito costuma ter o dobro do seu normal. Assim um distrito pequeno também mostra a sua época difícil.</p>
+    </div>
+    <div>
+      <p class="flex items-center gap-2 font-bold text-brand-navy"><i data-lucide="trending-up" class="h-4 w-4 text-brand-teal"></i> Previsão da semana</p>
+      <p class="mt-1">Um modelo de aprendizado de máquina estima os atendimentos da semana. Use como <strong>ordem de grandeza</strong> para escala de equipes e estoque, não como número exato (erro típico de ~39%).</p>
+    </div>
   </div>
-  {% if not demanda.completa %}
-  <p class="mt-2 rounded-md bg-amber-50 p-3 text-xs text-amber-900">Os dados da Defesa Civil no banco vão até {{ demanda.dados_ate }}. Sem os atendimentos da semana passada, a previsão usa só o calendário e erra mais (cerca de 6% melhor que o normal da época, contra 29% da versão completa).</p>
-  {% endif %}
-  {% if graficos_demanda.por_distrito %}
-  <p class="mt-2 text-xs text-slate-500">Barras laranja: previsto · cinza: normal da época{% if graficos_demanda.por_distrito.real %} · escuras: o que aconteceu{% endif %}.</p>
-  <div class="relative mt-2 h-64"><canvas id="demanda-distrito"></canvas></div>{{ graficos_demanda.por_distrito|json_script:"d-demanda-distrito" }}
-  {% endif %}
-  <p class="mt-3 text-xs text-slate-500">Atendimentos reativos previstos para a semana inteira (XGBoost). Erro típico: cerca de 39% do volume; use como ordem de grandeza para escalas e estoque, não como número exato.</p>
 </section>
-{% endif %}
 
-{% if graficos_demanda.sazonalidade %}
-<section class="mb-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-  <h2 class="font-bold text-slate-900">Onde estamos no ano</h2>
-  <p class="text-xs text-slate-500">Atendimentos reativos por semana no Recife: média 2015–2024 e faixa entre o menor e o maior ano. Ponto laranja: a previsão da semana {{ graficos_demanda.sazonalidade.semana_atual }}.</p>
-  <div class="relative mt-3 h-64"><canvas id="demanda-ano"></canvas></div>{{ graficos_demanda.sazonalidade|json_script:"d-demanda-ano" }}
+{% if erro %}
+<div class="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
+  <i data-lucide="database-zap" class="h-5 w-5 shrink-0"></i> Não foi possível ler o calendário no banco de dados. Tente de novo em alguns minutos.
+</div>
+{% elif not linhas %}
+<div class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+  <i data-lucide="calendar-x" class="h-5 w-5 shrink-0 text-slate-400"></i>
+  O calendário ainda não foi calculado. Rode <code class="rounded bg-slate-100 px-1.5 py-0.5">python -m etl.derivados.calendario</code>.
+</div>
+{% else %}
+
+{# ═══════════ 1. RESPOSTA EM UMA FRASE ═══════════ #}
+{% with tom=cidade_agora.tom|default:'abaixo' %}
+<section class="rounded-2xl border p-5 shadow-sm md:p-6
+  {% if tom == 'muito_alto' %}border-red-200 bg-red-50{% elif tom == 'alto' %}border-orange-200 bg-orange-50{% elif tom == 'acima' %}border-amber-200 bg-amber-50{% else %}border-teal-200 bg-brand-tealsoft/60{% endif %}">
+  <div class="flex flex-col gap-5 lg:flex-row lg:items-center">
+    <div class="flex flex-1 items-start gap-4">
+      <div class="grid size-14 shrink-0 place-items-center rounded-2xl text-white shadow
+        {% if tom == 'muito_alto' %}bg-red-600{% elif tom == 'alto' %}bg-orange-500{% elif tom == 'acima' %}bg-amber-500{% else %}bg-brand-teal{% endif %}">
+        <i data-lucide="{% if tom == 'muito_alto' or tom == 'alto' %}alert-triangle{% elif tom == 'acima' %}calendar-clock{% else %}calendar-check{% endif %}" class="h-7 w-7"></i>
+      </div>
+      <div class="min-w-0">
+        <p class="text-xs font-bold uppercase tracking-widest
+          {% if tom == 'muito_alto' %}text-red-700{% elif tom == 'alto' %}text-orange-700{% elif tom == 'acima' %}text-amber-700{% else %}text-teal-700{% endif %}">{{ mes_atual_nome|capfirst }} no Recife</p>
+        <h2 class="mt-0.5 text-xl font-extrabold leading-tight text-slate-900 md:text-2xl">
+          {% if cidade_agora %}{{ mes_atual_nome|capfirst }} costuma ficar {{ cidade_agora.descricao }}{% else %}Sem histórico para {{ mes_atual_nome }}{% endif %}
+        </h2>
+        <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-700">
+          {% if criticos_agora %}
+            <strong>{{ criticos_agora|length }} distrito{{ criticos_agora|length|pluralize }} em período crítico agora:</strong> {{ criticos_agora|join:", " }}. Vale reforçar equipe e material {% if criticos_agora|length > 1 %}nesses territórios{% else %}nesse território{% endif %}.
+          {% else %}
+            Nenhum distrito está no seu período crítico este mês.
+          {% endif %}
+          {% if cidade.resumo.periodo_critico %} A época mais difícil da cidade é de <strong>{{ cidade.resumo.periodo_critico }}</strong>.{% endif %}
+        </p>
+      </div>
+    </div>
+    {% if cidade %}
+    <div class="w-full shrink-0 lg:w-80" aria-label="Atendimentos por mês na cidade">
+      <div class="flex h-20 items-end gap-1">
+        {% for c in cidade.celulas %}
+        <div class="flex flex-1 flex-col items-center gap-1" title="{{ c.nome_mes|capfirst }}: {{ c.media_dia|floatformat:0 }} atendimentos/dia ({{ c.descricao }})">
+          <div class="w-full rounded-t {% if c.atual %}bg-brand-navy{% elif c.critico %}bg-orange-400{% else %}bg-slate-300{% endif %}" style="height: {{ c.altura|unlocalize }}%"></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="mt-1 flex gap-1 text-center text-[10px] font-semibold uppercase text-slate-500">
+        {% for c in cidade.celulas %}<span class="flex-1 {% if c.atual %}text-brand-navy{% endif %}">{{ c.rotulo|slice:":1" }}</span>{% endfor %}
+      </div>
+      <p class="mt-2 flex flex-wrap gap-x-3 text-[11px] text-slate-600">
+        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-brand-navy"></span>agora</span>
+        <span class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-orange-400"></span>período crítico</span>
+      </p>
+    </div>
+    {% endif %}
+  </div>
 </section>
-{% endif %}
+{% endwith %}
 
-<section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-  <h2 class="font-bold text-slate-900">Intensidade por mês</h2>
-  <p class="mb-4 text-xs text-slate-500">Número na célula: atendimentos por dia, em média. Cor: comparação com a média do próprio distrito (cada linha tem a sua escala). Passe o mouse para ver os anos mais calmo e mais intenso.</p>
-  <div class="overflow-x-auto">
-    <table class="w-full min-w-[760px] border-separate border-spacing-1 text-center text-xs">
+{# ═══════════ 2. QUATRO NÚMEROS ═══════════ #}
+<section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <article class="dash-card flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="calendar-days" class="h-4 w-4 text-brand-teal"></i> Este mês na cidade</p>
+    <p class="num mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{{ cidade_agora.media_dia|floatformat:0|default:"--" }}<span class="ml-1 text-base font-semibold text-slate-400">por dia</span></p>
+    <p class="text-sm font-bold {% if cidade_agora.indice >= 1 %}text-orange-600{% else %}text-teal-700{% endif %}">{{ cidade_agora.descricao|capfirst|default:"Sem dado" }}</p>
+    <p class="mt-auto pt-3 text-xs text-slate-500">Média de atendimentos/dia em {{ mes_atual_nome }}, 2014–2024</p>
+  </article>
+
+  <article class="dash-card flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="trending-up" class="h-4 w-4 text-brand-orange"></i> Previsão desta semana</p>
+    <p class="num mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{{ resumo_demanda.previsto|default:"--" }}<span class="ml-1 text-base font-semibold text-slate-400">atendimentos</span></p>
+    {% if resumo_demanda.variacao_pct is not None %}
+    <p class="text-sm font-bold {% if resumo_demanda.variacao_pct >= 0 %}text-orange-600{% else %}text-teal-700{% endif %}">
+      {% if resumo_demanda.variacao_pct >= 0 %}+{% endif %}{{ resumo_demanda.variacao_pct }}% vs. o normal da época ({{ resumo_demanda.normal }})</p>
+    {% endif %}
+    <p class="mt-auto pt-3 text-xs text-slate-500">{% if demanda %}Semana de {{ demanda.inicio }} a {{ demanda.fim }}{% else %}Previsão ainda não gerada{% endif %}</p>
+  </article>
+
+  <article class="dash-card flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="map-pin" class="h-4 w-4 text-red-500"></i> Em período crítico agora</p>
+    <p class="num mt-2 text-4xl font-extrabold tracking-tight text-slate-900">{{ criticos_agora|length }}<span class="ml-1 text-base font-semibold text-slate-400">de {{ linhas|length }} distritos</span></p>
+    <div class="mt-1 flex flex-wrap gap-1">
+      {% for n in criticos_agora %}<span class="rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">{{ n }}</span>{% empty %}<span class="text-sm font-bold text-teal-700">Nenhum</span>{% endfor %}
+    </div>
+    <p class="mt-auto pt-3 text-xs text-slate-500">Distritos cujo mês atual é 50% ou mais acima do próprio normal</p>
+  </article>
+
+  <article class="dash-card flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="flex items-center gap-2 text-sm font-semibold text-slate-600"><i data-lucide="mountain" class="h-4 w-4 text-indigo-600"></i> Pico do ano na cidade</p>
+    <p class="mt-2 text-2xl font-extrabold capitalize leading-tight tracking-tight text-slate-900">{{ cidade.resumo.periodo_critico|default:"--" }}</p>
+    {% if cidade.resumo.pico_texto %}
+    <p class="mt-1 text-sm font-bold text-indigo-700">Semana mais intensa: {{ cidade.resumo.pico_texto }}</p>
+    {% endif %}
+    <p class="mt-auto pt-3 text-xs text-slate-500">{% if cidade.resumo.media_semana_pico %}{{ cidade.resumo.media_semana_pico|floatformat:0 }} atendimentos/dia no pico, contra {{ cidade.resumo.media_anual_dia|floatformat:0 }} na média do ano{% endif %}</p>
+  </article>
+</section>
+
+{# ═══════════ 3. PREVISÃO DA SEMANA + ONDE ESTAMOS NO ANO ═══════════ #}
+<section class="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+
+  <article class="dash-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 class="text-lg font-extrabold text-brand-navy">Previsão por distrito</h2>
+        <p class="text-sm text-slate-500">{% if demanda %}Atendimentos previstos na semana de {{ demanda.inicio }} a {{ demanda.fim }} · maior alta primeiro{% endif %}</p>
+      </div>
+      {% if demanda and not demanda.completa %}
+      <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200"
+        title="Os atendimentos mais recentes no banco são de {{ demanda.dados_ate }}. Sem a semana anterior, o modelo usa só o calendário e o clima, e erra mais.">
+        <i data-lucide="info" class="h-3 w-3"></i> estimativa aproximada</span>
+      {% endif %}
+      {% if demanda.demonstracao %}<span class="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-800">demonstração</span>{% endif %}
+    </div>
+
+    {% if resumo_demanda %}
+    <div class="mt-4 flex gap-4 text-xs text-slate-600">
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-5 rounded-full bg-brand-orange"></span>Previsto</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-1.5 w-5 rounded-full bg-slate-300"></span>Normal da época</span>
+    </div>
+    <ul class="mt-4 space-y-3.5">
+      {% for d in resumo_demanda.distritos %}
+      <li class="grid grid-cols-[4rem_minmax(0,1fr)_4.25rem] items-center gap-3">
+        <span class="text-sm font-bold text-slate-800">{{ d.distrito }}</span>
+        <div title="{{ d.distrito }}: {{ d.previsto|floatformat:0 }} previstos, normal da época {{ d.normal|floatformat:0 }}">
+          <div class="flex items-center gap-2">
+            <div class="h-2.5 flex-1 rounded-full bg-slate-100"><div class="h-full rounded-full bg-brand-orange" style="width: {{ d.barra_previsto|unlocalize }}%"></div></div>
+            <span class="num w-7 text-right text-sm font-bold text-slate-900">{{ d.previsto|floatformat:0 }}</span>
+          </div>
+          <div class="mt-1 flex items-center gap-2">
+            <div class="h-1.5 flex-1 rounded-full bg-slate-100"><div class="h-full rounded-full bg-slate-300" style="width: {{ d.barra_normal|unlocalize }}%"></div></div>
+            <span class="num w-7 text-right text-xs text-slate-400">{{ d.normal|floatformat:0 }}</span>
+          </div>
+        </div>
+        <span class="num justify-self-end rounded-md px-2 py-0.5 text-xs font-bold
+          {% if d.tom == 'muito_alto' %}bg-red-100 text-red-700{% elif d.tom == 'alto' %}bg-orange-100 text-orange-700{% elif d.tom == 'abaixo' %}bg-teal-50 text-teal-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+          {% if d.variacao_pct is not None %}{% if d.variacao_pct > 0 %}+{% endif %}{{ d.variacao_pct }}%{% else %}--{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if resumo_demanda.acima %}
+    <p class="mt-5 flex items-start gap-2 rounded-xl bg-orange-50 px-3.5 py-2.5 text-sm text-orange-900">
+      <i data-lucide="lightbulb" class="mt-0.5 h-4 w-4 shrink-0"></i>
+      <span><strong>{{ resumo_demanda.acima|join:", " }}</strong> deve{{ resumo_demanda.acima|length|pluralize:"m" }} ficar 20% ou mais acima do normal. Priorize escala nesses distritos.</span>
+    </p>
+    {% endif %}
+    {% if not demanda.completa %}
+    <p class="mt-3 text-xs leading-relaxed text-slate-500">Os atendimentos da Defesa Civil no banco vão até {{ demanda.dados_ate }}; sem a semana anterior, o modelo usa só calendário e clima, por isso a estimativa é aproximada.</p>
+    {% endif %}
+    {% else %}
+    <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">A previsão da semana ainda não foi gerada. Rode <code>python -m ml.demanda --prever</code>.</p>
+    {% endif %}
+    <p class="fonte mt-5 border-t border-slate-100 pt-2">modelo XGBoost treinado com atendimentos da Defesa Civil do Recife, chuva e calendário</p>
+  </article>
+
+  <article class="dash-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+    <h2 class="text-lg font-extrabold text-brand-navy">Onde estamos no ano</h2>
+    <p class="text-sm text-slate-500">Atendimentos por semana na cidade, de janeiro a dezembro</p>
+    {% if graficos_demanda.sazonalidade %}
+    <div class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+      <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5 bg-slate-700"></span>Média 2015–2024</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-3 w-5 rounded-sm bg-slate-300/60"></span>Entre o ano mais calmo e o mais intenso</span>
+      {% if graficos_demanda.sazonalidade.previsto %}<span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-brand-orange"></span>Previsão desta semana</span>{% endif %}
+      <span class="inline-flex items-center gap-1.5"><span class="h-3 w-0 border-l-2 border-dashed border-brand-navy"></span>Hoje</span>
+    </div>
+    <div class="relative mt-3 h-72"><canvas id="demanda-ano" aria-label="Gráfico de atendimentos por semana ao longo do ano"></canvas></div>
+    {{ graficos_demanda.sazonalidade|json_script:"d-demanda-ano" }}
+    {% else %}
+    <p class="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Sem histórico semanal no banco.</p>
+    {% endif %}
+    <p class="fonte mt-4 border-t border-slate-100 pt-2">atendimentos reativos da Defesa Civil do Recife, 2015–2024</p>
+  </article>
+</section>
+
+{# ═══════════ 4. PREVISTO × REAL × MÉDIA ═══════════ #}
+{% with cmp=graficos_demanda.comparacao %}
+<section id="comparacao" class="dash-card mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+  <div class="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h2 class="text-lg font-extrabold text-brand-navy">A previsão acerta? Previsto × real × média</h2>
+      <p class="text-sm text-slate-500">
+        {% if cmp %}{{ cmp.resumo.n_semanas }} semanas de {{ cmp.resumo.inicio }} a {{ cmp.resumo.fim }} que o modelo <strong>não viu</strong> no treino: comparamos o que ele previu, o que aconteceu de fato e a média histórica de cada distrito.{% else %}Teste do modelo em semanas já conhecidas.{% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if cmp %}
+  {# Resumo em três números #}
+  <div class="mt-5 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-xl border border-orange-200 bg-orange-50/60 p-4">
+      <p class="text-xs font-bold uppercase tracking-wider text-orange-700">Erro da previsão</p>
+      <p class="num mt-1 text-3xl font-extrabold text-slate-900">±{{ cmp.resumo.erro_modelo|floatformat:0 }}<span class="ml-1 text-sm font-semibold text-slate-500">atend./semana</span></p>
+      <p class="text-xs text-slate-600">diferença média entre o previsto e o real, por distrito</p>
+    </div>
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Erro da média histórica</p>
+      <p class="num mt-1 text-3xl font-extrabold text-slate-900">±{{ cmp.resumo.erro_normal|floatformat:0 }}<span class="ml-1 text-sm font-semibold text-slate-500">atend./semana</span></p>
+      <p class="text-xs text-slate-600">se a equipe planejasse só pela média da mesma semana nos anos anteriores</p>
+    </div>
+    <div class="rounded-xl border border-teal-200 bg-brand-tealsoft/70 p-4">
+      <p class="text-xs font-bold uppercase tracking-wider text-teal-700">Resultado</p>
+      <p class="num mt-1 text-3xl font-extrabold text-teal-800">{{ cmp.resumo.ganho_pct }}%<span class="ml-1 text-sm font-semibold text-teal-700">mais preciso</span></p>
+      <p class="text-xs text-slate-600">que a média; melhor em {{ cmp.resumo.melhor_que_media }} de {{ cmp.resumo.total_distritos }} distritos</p>
+    </div>
+  </div>
+
+  <div class="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-5 rounded-sm bg-slate-300"></span>Média histórica (normal da época)</span>
+    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-5 rounded-sm bg-brand-orange"></span>Previsão do modelo</span>
+    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-5 rounded-sm bg-brand-navy"></span>Real (o que aconteceu)</span>
+  </div>
+
+  <div class="mt-4 grid gap-5 xl:grid-cols-2">
+    {# Uma semana: os 8 distritos lado a lado #}
+    <div class="rounded-xl border border-slate-200 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-bold text-slate-900">Uma semana, todos os distritos</h3>
+        <div class="flex items-center gap-1">
+          <button type="button" id="cmp-anterior" class="grid size-8 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Semana anterior"><i data-lucide="chevron-left" class="h-4 w-4"></i></button>
+          <span id="cmp-semana-rotulo" class="num min-w-[9.5rem] text-center text-sm font-bold text-brand-navy"></span>
+          <button type="button" id="cmp-proxima" class="grid size-8 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Próxima semana"><i data-lucide="chevron-right" class="h-4 w-4"></i></button>
+        </div>
+      </div>
+      <input type="range" id="cmp-semana" min="0" max="{{ cmp.semanas|length|add:'-1' }}" value="{{ cmp.semanas|length|add:'-1' }}"
+        class="mt-3 w-full accent-[#0D3B66]" aria-label="Escolher a semana">
+      <div class="relative mt-2 h-72"><canvas id="cmp-grafico-semana" aria-label="Média, previsão e real por distrito na semana escolhida"></canvas></div>
+      <p id="cmp-semana-frase" class="mt-2 text-sm text-slate-600"></p>
+    </div>
+
+    {# Ao longo do tempo: um distrito #}
+    <div class="rounded-xl border border-slate-200 p-4">
+      <h3 class="font-bold text-slate-900">Semana a semana, {{ cmp.resumo.anos }}</h3>
+      <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Escolher distrito">
+        {% for s in cmp.series %}
+        <button type="button" data-cmp-serie="{{ forloop.counter0 }}"
+          class="{% if forloop.first %}chip-ativo{% else %}text-slate-600 hover:border-slate-400{% endif %} rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold">{{ s.nome }}</button>
+        {% endfor %}
+      </div>
+      <div class="relative mt-3 h-72"><canvas id="cmp-grafico-serie" aria-label="Média, previsão e real ao longo das semanas"></canvas></div>
+      <p class="mt-2 text-xs text-slate-500">Clique num ponto do gráfico para ver aquela semana no quadro ao lado.</p>
+    </div>
+  </div>
+
+  {# Tabela: quem o modelo acerta mais #}
+  <div class="mt-5 overflow-x-auto">
+    <table class="num w-full min-w-[640px] text-left text-sm">
+      <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="py-2 pr-3">Distrito</th>
+          <th class="py-2 pr-3 text-right">Real médio</th>
+          <th class="py-2 pr-3 text-right">Erro da previsão</th>
+          <th class="py-2 pr-3 text-right">Erro da média</th>
+          <th class="py-2 pr-3">Comparação dos erros</th>
+          <th class="py-2 text-right">Resultado</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for s in cmp.series %}{% if not forloop.first %}
+        {% include "painel/_linha_comparacao.html" %}
+        {% endif %}{% endfor %}
+        {% with s=cmp.series.0 %}{% include "painel/_linha_comparacao.html" with total=1 %}{% endwith %}
+      </tbody>
+    </table>
+    <p class="mt-2 text-xs text-slate-500">Erro = diferença média, em atendimentos por semana, entre o valor usado e o que aconteceu. Quanto menor, melhor.</p>
+  </div>
+  {{ cmp|json_script:"d-comparacao" }}
+  {% else %}
+  <p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+    A comparação ainda não foi publicada no banco. Rode <code class="rounded bg-white px-1.5 py-0.5">python -m ml.demanda --publicar-avaliacao</code>.
+  </p>
+  {% endif %}
+  <p class="fonte mt-4 border-t border-slate-100 pt-2">teste do modelo de demanda (ml/demanda.py) com atendimentos reativos da Defesa Civil do Recife</p>
+</section>
+{% endwith %}
+
+{# ═══════════ 5. MAPA DE CALOR ═══════════ #}
+<section class="dash-card mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+  <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div>
+      <h2 class="text-lg font-extrabold text-brand-navy">Mês a mês, distrito a distrito</h2>
+      <p class="text-sm text-slate-500">Passe o mouse numa célula para ver os detalhes. A coluna marcada é {{ mes_atual_nome }}.</p>
+    </div>
+    <div class="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold" role="group" aria-label="O que mostrar nas células">
+      <button type="button" data-modo="dia" class="chip-ativo rounded-md border border-transparent px-3 py-1.5">Atendimentos por dia</button>
+      <button type="button" data-modo="indice" class="rounded-md border border-transparent px-3 py-1.5 text-slate-600 hover:text-slate-900">Comparado à média (×)</button>
+    </div>
+  </div>
+
+  <div class="mt-5 overflow-x-auto">
+    <table id="calor" class="num w-full min-w-[820px] border-separate border-spacing-1 text-center text-sm">
       <thead>
-        <tr><th class="text-left text-slate-500">Distrito</th>{% for m in meses %}<th class="font-semibold uppercase text-slate-500">{{ m }}</th>{% endfor %}</tr>
+        <tr>
+          <th class="w-28"></th>
+          {% for m in meses %}
+          <th class="pb-1 text-xs font-bold uppercase {% if forloop.counter == mes_atual %}text-brand-navy{% else %}text-slate-400{% endif %}">
+            {% if forloop.counter == mes_atual %}<span class="mb-1 block text-[9px] tracking-widest text-brand-orange">agora</span>{% endif %}{{ m }}</th>
+          {% endfor %}
+          <th class="w-40 pb-1 pl-3 text-left text-xs font-bold uppercase text-slate-400">Período crítico</th>
+        </tr>
       </thead>
       <tbody>
         {% for l in linhas %}
-        <tr>
-          <td class="whitespace-nowrap pr-2 text-left text-sm {% if forloop.first %}font-bold{% else %}font-semibold{% endif %} text-slate-900">{{ l.nome }}</td>
-          {% for c in l.celulas %}
-          <td title="{{ c.dica }}" class="rounded py-2 font-semibold
-            {% if c.tom == 'muito_alto' %}bg-red-500 text-white{% elif c.tom == 'alto' %}bg-orange-300 text-orange-950{% elif c.tom == 'acima' %}bg-amber-100 text-amber-900{% elif c.tom == 'abaixo' %}bg-sky-50 text-slate-600{% else %}bg-slate-50 text-slate-400{% endif %}">{{ c.media_dia|floatformat:0 }}</td>
-          {% endfor %}
-        </tr>
+        {% include "painel/_linha_calendario.html" with linha=l %}
         {% endfor %}
+        {% if cidade %}
+        <tr><td colspan="14" class="pt-3"><div class="border-t border-dashed border-slate-200"></div></td></tr>
+        {% include "painel/_linha_calendario.html" with linha=cidade cidade_inteira=1 %}
+        {% endif %}
       </tbody>
     </table>
   </div>
-  <p class="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500">
-    <span><span class="inline-block size-3 rounded bg-red-500 align-middle"></span> 2× a média ou mais</span>
-    <span><span class="inline-block size-3 rounded bg-orange-300 align-middle"></span> 1,5× a 2×</span>
-    <span><span class="inline-block size-3 rounded bg-amber-100 align-middle"></span> acima da média</span>
-    <span><span class="inline-block size-3 rounded bg-sky-50 align-middle ring-1 ring-slate-200"></span> abaixo</span>
-    <span><span class="inline-block size-3 rounded bg-slate-50 align-middle ring-1 ring-slate-200"></span> bem abaixo</span>
-  </p>
+
+  <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+    <span class="font-semibold text-slate-500">Cada distrito comparado com a própria média:</span>
+    {% for chave, rotulo, faixa in tons %}
+    <span class="inline-flex items-center gap-1.5" title="{{ faixa }}">
+      <span class="size-3.5 rounded {% if chave == 'muito_alto' %}bg-red-600{% elif chave == 'alto' %}bg-orange-400{% elif chave == 'acima' %}bg-amber-200{% elif chave == 'abaixo' %}bg-sky-100{% else %}bg-slate-100 ring-1 ring-slate-200{% endif %}"></span>
+      <strong class="text-slate-700">{{ rotulo }}</strong> <span class="text-slate-400">{{ faixa }}</span>
+    </span>
+    {% endfor %}
+  </div>
 </section>
 
-<section class="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-  <h2 class="mb-4 font-bold text-slate-900">Resumo para o planejamento</h2>
-  <div class="overflow-x-auto">
-    <table class="w-full min-w-[620px] text-left text-sm">
-      <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-        <tr><th class="py-2 pr-3">Distrito</th><th class="py-2 pr-3">Período crítico</th><th class="py-2 pr-3">Semana de pico</th><th class="py-2">Média no ano</th></tr>
-      </thead>
-      <tbody class="divide-y divide-slate-100">
-        {% for l in linhas %}
-        <tr>
-          <td class="py-2 pr-3 font-semibold text-slate-900">{{ l.nome }}</td>
-          <td class="py-2 pr-3 capitalize">{{ l.resumo.periodo_critico }}</td>
-          <td class="py-2 pr-3">{{ l.resumo.pico_texto }} <span class="text-xs text-slate-400">({{ l.resumo.media_semana_pico }}/dia)</span></td>
-          <td class="py-2">{{ l.resumo.media_anual_dia }} por dia</td>
-        </tr>
+{# ═══════════ 5. RESUMO POR DISTRITO ═══════════ #}
+<section class="mt-5">
+  <h2 class="text-lg font-extrabold text-brand-navy">Resumo para o planejamento</h2>
+  <p class="text-sm text-slate-500">Quando reforçar equipe em cada distrito</p>
+  <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {% for l in linhas %}
+    <article class="dash-card flex flex-col rounded-2xl border bg-white p-4 shadow-sm {% if l.critico_agora %}border-red-200 ring-1 ring-red-100{% else %}border-slate-200{% endif %}">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">{{ l.nome }}</h3>
+        {% if l.critico_agora %}<span class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700"><span class="size-1.5 rounded-full bg-red-500"></span>crítico agora</span>
+        {% elif l.atual %}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{{ l.atual.descricao }}</span>{% endif %}
+      </div>
+      <div class="mt-3 flex h-12 items-end gap-[3px]" aria-hidden="true">
+        {% for c in l.celulas %}
+        <div class="flex-1 rounded-t-sm {% if c.atual %}bg-brand-navy{% elif c.critico %}bg-orange-400{% else %}bg-slate-200{% endif %}" style="height: {{ c.altura|unlocalize }}%" title="{{ c.nome_mes|capfirst }}: {{ c.descricao }}"></div>
         {% endfor %}
-      </tbody>
-    </table>
+      </div>
+      <div class="mt-1 flex gap-[3px] text-center text-[9px] font-semibold uppercase text-slate-400">
+        {% for c in l.celulas %}<span class="flex-1 {% if c.atual %}text-brand-navy{% endif %}">{{ c.rotulo|slice:":1" }}</span>{% endfor %}
+      </div>
+      <dl class="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-sm">
+        <div class="flex justify-between gap-2"><dt class="text-slate-500">Período crítico</dt><dd class="text-right font-semibold capitalize text-slate-900">{{ l.resumo.periodo_critico|default:"—" }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-slate-500">Semana de pico</dt><dd class="text-right font-semibold text-slate-900">{{ l.resumo.pico_texto|default:"—" }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-slate-500">Média do ano</dt><dd class="num text-right font-semibold text-slate-900">{{ l.resumo.media_anual_dia|floatformat:1 }}/dia</dd></div>
+      </dl>
+    </article>
+    {% endfor %}
   </div>
-  <p class="mt-3 text-xs text-slate-500">Período crítico: meses seguidos com 50% ou mais acima da média do próprio distrito. Os "reativos" incluem colocação de lonas, que em parte pode ser preventiva.</p>
+  <p class="mt-3 text-xs text-slate-500">Período crítico: meses seguidos com 50% ou mais acima da média do próprio distrito. Os atendimentos "reativos" incluem colocação de lonas, que em parte pode ser preventiva.</p>
 </section>
+
+{# Cartão de detalhe do mapa de calor #}
+<div id="calor-tip" class="pointer-events-none fixed z-50 hidden w-64 rounded-xl border border-slate-200 bg-white p-3.5 text-sm shadow-xl"></div>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
-  <script src="{% static 'painel/calendario.js' %}"></script>
+  <script src="{% static 'painel/calendario.js' %}?v=3"></script>
 {% endblock %}

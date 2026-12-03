@@ -1,0 +1,19 @@
+<tr>
+  <td class="whitespace-nowrap pr-2 text-left {% if cidade_inteira %}font-extrabold text-brand-navy{% else %}font-bold text-slate-800{% endif %} transition-colors">
+    {% if cidade_inteira %}Recife <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">cidade inteira</span>{% else %}{{ linha.nome }}{% endif %}
+  </td>
+  {% for c in linha.celulas %}
+  <td data-celula
+    data-distrito="{% if cidade_inteira %}Recife (cidade){% else %}{{ linha.nome }}{% endif %}" data-mes="{{ c.nome_mes|capfirst }}"
+    data-media="{{ c.media_dia|floatformat:1 }}" data-indice="{{ c.indice|floatformat:2 }}" data-descricao="{{ c.descricao }}"
+    data-calmo="{{ c.ano_calmo }} · {{ c.media_ano_calmo|floatformat:1 }}/dia" data-intenso="{{ c.ano_intenso }} · {{ c.media_ano_intenso|floatformat:1 }}/dia"
+    data-critico="{% if c.critico %}1{% endif %}" data-tom="{{ c.tom }}"
+    class="h-11 rounded-md font-bold {% if c.atual %}col-atual{% endif %}
+    {% if c.tom == 'muito_alto' %}bg-red-600 text-white{% elif c.tom == 'alto' %}bg-orange-400 text-white{% elif c.tom == 'acima' %}bg-amber-200 text-amber-950{% elif c.tom == 'abaixo' %}bg-sky-100 text-sky-900{% else %}bg-slate-100 text-slate-500{% endif %}">
+    <span class="v-dia">{{ c.media_dia|floatformat:0 }}</span><span class="v-indice">{{ c.indice|floatformat:1 }}×</span>
+  </td>
+  {% endfor %}
+  <td class="pl-3 text-left text-xs font-semibold capitalize {% if linha.critico_agora %}text-red-700{% else %}text-slate-600{% endif %}">
+    {% if linha.critico_agora %}<span class="mr-1 inline-block size-1.5 rounded-full bg-red-500 align-middle"></span>{% endif %}{{ linha.resumo.periodo_critico|default:"—" }}
+  </td>
+</tr>
