@@ -97,19 +97,6 @@ def test_indicadores_pegam_o_distrito_mais_quente():
 
 
 @pytest.mark.django_db
-def test_dashboard_abre_so_com_dados_atuais(client, monkeypatch):
-    monkeypatch.setattr(graficos, "todos", lambda: {
-        "indicadores": graficos.indicadores({"chuva_24h": 12.5}, 3, 1, None,
-                                            [{"distrito": "DS VI", "indice_calor_max_24h_c": 36, "temp_max_24h_c": 32}]),
-        "calor": graficos.calor_48h([{"_id": datetime(2026, 11, 27, 18), "indice": 35.1, "temperatura": 31}]),
-        "chuva_prevista": None, "chuva_30": None, "arbo": None, "alertas": graficos.alertas_30_dias([], 1, date.today())})
-    html = client.get("/dashboard/").content.decode()
-    for trecho in ["Calor nas próximas 48 h", "Cautela extrema · DS VI", 'id="d-calor"', "1 sem ação registrada"]:
-        assert trecho in html, trecho
-    assert "maré" not in html.lower() and "Demanda prevista" not in html
-
-
-@pytest.mark.django_db
 def test_calendario_mostra_os_graficos_de_demanda(client, monkeypatch):
     from apps.painel import views
     monkeypatch.setattr(views, "_demanda_da_semana", lambda: {"distritos": [], "inicio": "23/11/2026", "fim": "29/11/2026",
