@@ -4,37 +4,43 @@
 {% block title %}Ações de Resposta{% endblock %}
 {% block page_title %}Ações{% endblock %}
 
+{% block head_extra %}
+<style>
+  .chip-ativo { background: #0D3B66; color: #fff; }
+  .campo-acao { margin-top: .5rem; height: 2.75rem; width: 100%; border-radius: .625rem; border: 1px solid #cbd5e1;
+    background: #fff; padding: 0 .875rem; font-size: .875rem; font-weight: 400; color: #0f172a; transition: border-color .15s, box-shadow .15s; }
+  .campo-acao:hover { border-color: #94a3b8; }
+  .campo-acao:focus { outline: none; border-color: #00A896; box-shadow: 0 0 0 4px rgba(0,168,150,.15); }
+</style>
+{% endblock %}
+
 {% block content %}
 
-<header class="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-slate-200 pb-5">
+<header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
   <div class="min-w-0">
-    <h1 class="truncate text-2xl font-bold text-brand-navy md:text-3xl">Ações</h1>
-    <p class="mt-1 text-sm text-slate-500">Registro e acompanhamento de ações de resposta</p>
+    <h1 class="text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Ações de resposta</h1>
+    <p class="mt-1 text-sm text-slate-500">O que as equipes estão fazendo em cada distrito, e o que já foi concluído</p>
   </div>
-  <div class="flex shrink-0 items-center gap-2">
-    <button onclick="toggleModal(true)"
-      class="inline-flex items-center gap-2 rounded-md bg-brand-teal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-tealdark">
-      <i data-lucide="plus" class="w-4 h-4"></i>
-      <span class="hidden sm:inline">Registrar nova ação</span>
-      <span class="sm:hidden">Registrar</span>
-    </button>
-  </div>
+  <button onclick="toggleModal(true)"
+    class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-brand-navy px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-navy/90">
+    <i data-lucide="plus" class="h-4 w-4"></i> Registrar ação
+  </button>
 </header>
 
-<!-- Filtros -->
-<div class="mb-4 inline-flex rounded-md border border-slate-200 bg-white p-1 shadow-sm">
-  <button onclick="setFilter('Todos')" id="filter-Todos"
-    class="filter-btn rounded px-3 py-1 text-xs font-semibold bg-brand-teal text-white">Todos</button>
-  <button onclick="setFilter('Em andamento')" id="filter-Em andamento"
-    class="filter-btn rounded px-3 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900">Em andamento</button>
-  <button onclick="setFilter('Concluída')" id="filter-Concluída"
-    class="filter-btn rounded px-3 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900">Concluídas</button>
+<!-- Filtros, com a contagem de cada um -->
+<div class="mb-4 inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-semibold shadow-sm" role="group" aria-label="Filtrar ações">
+  <button onclick="setFilter('Todos')" id="filter-Todos" class="filter-btn chip-ativo rounded-md px-3 py-1.5">
+    Todas <span data-contagem="Todos" class="ml-1 opacity-70"></span></button>
+  <button onclick="setFilter('Em andamento')" id="filter-Em andamento" class="filter-btn rounded-md px-3 py-1.5 text-slate-600 hover:text-slate-900">
+    Em andamento <span data-contagem="Em andamento" class="ml-1 opacity-70"></span></button>
+  <button onclick="setFilter('Concluída')" id="filter-Concluída" class="filter-btn rounded-md px-3 py-1.5 text-slate-600 hover:text-slate-900">
+    Concluídas <span data-contagem="Concluída" class="ml-1 opacity-70"></span></button>
 </div>
 
 <!-- Tabela -->
-<section class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+<section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
   <table class="w-full min-w-[760px] text-left text-sm">
-    <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+    <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
       <tr>
         <th class="px-5 py-3 font-semibold">Ação</th>
         <th class="px-5 py-3 font-semibold">Equipe responsável</th>
@@ -43,77 +49,68 @@
         <th class="px-5 py-3 font-semibold">Status</th>
       </tr>
     </thead>
-    <tbody id="actions-table-body" class="divide-y divide-slate-200">
+    <tbody id="actions-table-body" class="divide-y divide-slate-100">
       <!-- Injetado via JS -->
     </tbody>
   </table>
 </section>
 
 <!-- Modal para Registrar Nova Ação -->
-<div id="action-modal" class="fixed inset-0 z-50 hidden grid place-items-center bg-slate-900/50 p-4 backdrop-blur-sm">
-  <form onsubmit="submitNewAction(event)"
-    class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
+<div id="action-modal" class="fixed inset-0 z-50 hidden grid place-items-center bg-brand-navy/50 p-4 backdrop-blur-sm">
+  <form onsubmit="submitNewAction(event)" class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
     <div class="flex items-center justify-between">
-      <h2 class="text-xl font-bold text-slate-900">Registrar nova ação</h2>
-      <button type="button" onclick="toggleModal(false)" class="p-1 text-slate-400 hover:text-slate-600">
-        <i data-lucide="x" class="w-5 h-5"></i>
+      <h2 class="flex items-center gap-2 text-lg font-extrabold text-brand-navy">
+        <span class="grid size-8 place-items-center rounded-lg bg-brand-tealsoft text-brand-teal"><i data-lucide="clipboard-plus" class="h-4 w-4"></i></span>
+        Registrar nova ação
+      </h2>
+      <button type="button" onclick="toggleModal(false)" class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Fechar">
+        <i data-lucide="x" class="h-5 w-5"></i>
       </button>
     </div>
 
-    <label class="mt-5 block text-sm font-semibold text-slate-900">
+    <label class="mt-5 block text-sm font-semibold text-slate-700">
       Descrição da ação
-      <input id="action-name-input" required placeholder="Ex.: Vistoria em unidade de saúde"
-        class="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 font-normal text-sm outline-none focus:ring-2 focus:ring-brand-teal" />
+      <input id="action-name-input" required placeholder="Ex.: Vistoria em unidade de saúde" class="campo-acao" />
     </label>
-    <label class="mt-4 block text-sm font-semibold text-slate-900">
+    <label class="mt-4 block text-sm font-semibold text-slate-700">
       Equipe responsável
-      <input id="action-team-input" placeholder="Ex.: Vigilância Ambiental"
-        class="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 font-normal text-sm outline-none focus:ring-2 focus:ring-brand-teal" />
+      <input id="action-team-input" placeholder="Ex.: Vigilância Ambiental" class="campo-acao" />
     </label>
-    <label class="mt-4 block text-sm font-semibold text-slate-900">
-      Distrito
-      <select id="action-district-input"
-        class="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 font-normal text-sm outline-none focus:ring-2 focus:ring-brand-teal">
-        <option>DS I</option>
-        <option>DS II</option>
-        <option>DS III</option>
-        <option>DS IV</option>
-        <option>DS V</option>
-        <option>DS VI</option>
-        <option>DS VII</option>
-        <option>DS VIII</option>
-      </select>
-    </label>
-    <label class="mt-4 block text-sm font-semibold text-slate-900">
-      Data
-      <input type="date" id="action-date-input"
-        class="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 font-normal text-sm outline-none focus:ring-2 focus:ring-brand-teal" />
-    </label>
-    <label class="mt-4 block text-sm font-semibold text-slate-900">
+    <div class="mt-4 grid grid-cols-2 gap-3">
+      <label class="block text-sm font-semibold text-slate-700">
+        Distrito
+        <select id="action-district-input" class="campo-acao">
+          <option>DS I</option><option>DS II</option><option>DS III</option><option>DS IV</option>
+          <option>DS V</option><option>DS VI</option><option>DS VII</option><option>DS VIII</option>
+        </select>
+      </label>
+      <label class="block text-sm font-semibold text-slate-700">
+        Data
+        <input type="date" id="action-date-input" class="campo-acao" />
+      </label>
+    </div>
+    <label class="mt-4 block text-sm font-semibold text-slate-700">
       Status
-      <select id="action-status-input"
-        class="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 font-normal text-sm outline-none focus:ring-2 focus:ring-brand-teal">
+      <select id="action-status-input" class="campo-acao">
         <option>Em andamento</option>
         <option>Concluída</option>
       </select>
     </label>
 
-    <div class="mt-6 flex justify-end gap-2">
-      <button type="button" onclick="toggleModal(false)"
-        class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+    <div class="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-5">
+      <button type="button" onclick="toggleModal(false)" class="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
         Cancelar
       </button>
-      <button type="submit" class="rounded-md bg-brand-teal px-4 py-2 text-sm font-medium text-white hover:bg-brand-tealdark">
-        Registrar ação
+      <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-brand-teal px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-tealdark disabled:opacity-70">
+        <i data-lucide="check" class="h-4 w-4"></i> Registrar ação
       </button>
     </div>
   </form>
 </div>
 
-
 {% endblock %}
 
 {% block scripts %}
 {{ acoes|json_script:"dados-acoes" }}
-<script src="{% static 'alertas/acoes.js' %}"></script>
+<script src="{% static 'alertas/acoes.js' %}?v=2"></script>
 {% endblock %}

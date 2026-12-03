@@ -6,35 +6,35 @@
 
 {% block content %}
         
-          <header class="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-slate-200 pb-5">
+          <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
-              <h1 class="truncate text-2xl font-bold text-brand-navy md:text-3xl">Alertas</h1>
+              <h1 class="text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Alertas</h1>
               <p class="mt-1 text-sm text-slate-500">Acompanhamento e priorização de ocorrências</p>
             </div>
           </header>
 
           <!-- KPI Cards -->
-          <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <article class="rounded-lg border border-slate-200 bg-white p-4 md:p-5 shadow-sm">
-              <p class="text-xs font-medium text-slate-500 md:text-sm">Total de alertas</p>
-              <p class="mt-2 text-3xl font-bold text-brand-teal">{{ totais.total }}</p>
+          <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+              <p class="flex items-center gap-2 text-xs font-semibold text-slate-600 md:text-sm"><i data-lucide="bell" class="h-4 w-4 text-slate-400"></i> Total de alertas</p>
+              <p class="mt-2 text-3xl font-extrabold text-slate-900">{{ totais.total }}</p>
             </article>
-            <article class="rounded-lg border border-slate-200 bg-white p-4 md:p-5 shadow-sm">
-              <p class="text-xs font-medium text-slate-500 md:text-sm">Em aberto</p>
-              <p class="mt-2 text-3xl font-bold text-red-600">{{ totais.aberto }}</p>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+              <p class="flex items-center gap-2 text-xs font-semibold text-slate-600 md:text-sm"><span class="size-2 rounded-full bg-red-600"></span> Em aberto</p>
+              <p class="mt-2 text-3xl font-extrabold text-red-600">{{ totais.aberto }}</p>
             </article>
-            <article class="rounded-lg border border-slate-200 bg-white p-4 md:p-5 shadow-sm">
-              <p class="text-xs font-medium text-slate-500 md:text-sm">Monitorando</p>
-              <p class="mt-2 text-3xl font-bold text-amber-600">{{ totais.monitorando }}</p>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+              <p class="flex items-center gap-2 text-xs font-semibold text-slate-600 md:text-sm"><span class="size-2 rounded-full bg-orange-400"></span> Monitorando</p>
+              <p class="mt-2 text-3xl font-extrabold text-orange-600">{{ totais.monitorando }}</p>
             </article>
-            <article class="rounded-lg border border-slate-200 bg-white p-4 md:p-5 shadow-sm">
-              <p class="text-xs font-medium text-slate-500 md:text-sm">Encerrados</p>
-              <p class="mt-2 text-3xl font-bold text-green-600">{{ totais.encerrado }}</p>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+              <p class="flex items-center gap-2 text-xs font-semibold text-slate-600 md:text-sm"><span class="size-2 rounded-full bg-brand-teal"></span> Encerrados</p>
+              <p class="mt-2 text-3xl font-extrabold text-teal-700">{{ totais.encerrado }}</p>
             </article>
           </section>
 
           <!-- Painel de Tabela + Filtros -->
-          <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-[minmax(220px,1fr)_220px_180px]">
               <label class="relative block">
                 <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4"></i>
@@ -57,6 +57,8 @@
                 <option value="DS IV">DS IV</option>
                 <option value="DS V">DS V</option>
                 <option value="DS VI">DS VI</option>
+                <option value="DS VII">DS VII</option>
+                <option value="DS VIII">DS VIII</option>
               </select>
             </div>
 

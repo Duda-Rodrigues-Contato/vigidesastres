@@ -36,6 +36,18 @@ let actionsList = JSON.parse(document.getElementById('dados-acoes').textContent)
 
 let currentFilter = 'Todos';
 
+// O que vem do usuário (nome, equipe) é escapado antes de ir para o HTML.
+function escapar(texto) {
+  const div = document.createElement('div');
+  div.textContent = texto ?? '';
+  return div.innerHTML;
+}
+
+const STATUS = {
+  'Em andamento': { classe: 'bg-orange-50 text-orange-700 ring-orange-200', icone: 'loader' },
+  'Concluída': { classe: 'bg-teal-50 text-teal-700 ring-teal-200', icone: 'check' },
+};
+
 function renderActions() {
   const tbody = document.getElementById('actions-table-body');
   tbody.innerHTML = '';
@@ -44,29 +56,47 @@ function renderActions() {
     ? actionsList
     : actionsList.filter(a => a.status === currentFilter);
 
+  document.querySelectorAll('[data-contagem]').forEach(el => {
+    const filtro = el.dataset.contagem;
+    el.textContent = filtro === 'Todos' ? actionsList.length : actionsList.filter(a => a.status === filtro).length;
+  });
+
+  if (!filtered.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="5" class="px-5 py-12 text-center">
+        <i data-lucide="clipboard-list" class="mx-auto h-8 w-8 text-slate-300"></i>
+        <p class="mt-2 font-semibold text-slate-700">Nenhuma ação ${currentFilter === 'Todos' ? 'registrada' : 'neste filtro'}</p>
+        <p class="text-sm text-slate-500">Use "Registrar ação" para anotar o que a equipe está fazendo.</p>
+      </td></tr>`;
+    lucide.createIcons();
+    return;
+  }
+
   filtered.forEach(action => {
     const tr = document.createElement('tr');
-    const badgeStyle = action.status === 'Em andamento' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800';
+    tr.className = 'transition-colors hover:bg-slate-50';
+    const s = STATUS[action.status] || { classe: 'bg-slate-100 text-slate-600 ring-slate-200', icone: 'circle' };
 
     tr.innerHTML = `
-          <td class="px-5 py-4 font-semibold text-slate-900">${action.name}</td>
-          <td class="px-5 py-4 text-slate-500">${action.team}</td>
-          <td class="px-5 py-4 text-slate-900">${action.district}</td>
-          <td class="px-5 py-4 text-slate-500">${action.date}</td>
-          <td class="px-5 py-4"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${badgeStyle}">${action.status}</span></td>
+          <td class="px-5 py-3.5 font-semibold text-slate-900">${escapar(action.name)}</td>
+          <td class="px-5 py-3.5 text-slate-500">${escapar(action.team)}</td>
+          <td class="px-5 py-3.5"><span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">${escapar(action.district)}</span></td>
+          <td class="px-5 py-3.5 text-slate-500">${escapar(action.date)}</td>
+          <td class="px-5 py-3.5"><span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${s.classe}">
+            <i data-lucide="${s.icone}" class="h-3 w-3"></i>${escapar(action.status)}</span></td>
         `;
     tbody.appendChild(tr);
   });
+  lucide.createIcons();
 }
 
 function setFilter(filter) {
   currentFilter = filter;
   document.querySelectorAll('.filter-btn').forEach(btn => {
-    btn.className = 'filter-btn rounded px-3 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900';
+    const ativo = btn.id === `filter-${filter}`;
+    btn.classList.toggle('chip-ativo', ativo);
+    btn.classList.toggle('text-slate-600', !ativo);
   });
-
-  const activeBtn = document.getElementById(`filter-${filter}`);
-  if (activeBtn) activeBtn.className = 'filter-btn rounded px-3 py-1 text-xs font-semibold bg-blue-600 text-white';
 
   renderActions();
 }
@@ -95,6 +125,9 @@ function submitNewAction(e) {
   }
 
   const csrf = document.cookie.split('; ').find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+  const botao = e.target.querySelector('button[type="submit"]');
+  botao.disabled = true;
+  // Só limpa e fecha depois que o servidor aceitou: se recusar, o que foi digitado continua no formulário.
   fetch('/api/acoes/', {
     method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
     body: JSON.stringify({name, team, district, date, status})
@@ -106,13 +139,8 @@ function submitNewAction(e) {
     updateDateLimit();
     toggleModal(false);
     renderActions();
-  });
-
-  e.target.reset();
-  updateDateLimit();
-  toggleModal(false);
-  renderActions();
-
+  }).catch(() => alert('Sem conexão com o servidor. Tente de novo.'))
+    .finally(() => { botao.disabled = false; });
 }
 
 lucide.createIcons();

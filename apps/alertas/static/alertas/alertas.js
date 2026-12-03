@@ -3,6 +3,13 @@
 
 const alertsData = JSON.parse(document.getElementById('dados-alertas').textContent);
 
+// Texto que vem do banco é escapado antes de ir para o HTML.
+function escapar(texto) {
+  const div = document.createElement('div');
+  div.textContent = texto ?? '';
+  return div.innerHTML;
+}
+
 function renderTable(items) {
   const tbody = document.getElementById('alerts-table-body');
   const noResults = document.getElementById('no-results');
@@ -18,19 +25,19 @@ function renderTable(items) {
     const tr = document.createElement('tr');
     tr.className = "hover:bg-slate-50 transition-colors";
 
-    const sevBadge = alert.severity === 'ALTO' ? 'bg-red-100 text-red-800' : alert.severity === 'MÉDIO' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800';
-    const stBadge = alert.status === 'Em aberto' ? 'bg-red-100 text-red-800' : alert.status === 'Monitorando' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700';
+    const sevBadge = alert.severity === 'ALTO' ? 'bg-red-50 text-red-700 ring-red-200' : alert.severity === 'MÉDIO' ? 'bg-orange-50 text-orange-700 ring-orange-200' : 'bg-teal-50 text-teal-700 ring-teal-200';
+    const stBadge = alert.status === 'Em aberto' ? 'bg-red-50 text-red-700 ring-red-200' : alert.status === 'Monitorando' ? 'bg-orange-50 text-orange-700 ring-orange-200' : 'bg-slate-100 text-slate-600 ring-slate-200';
 
     tr.innerHTML = `
-      <td class="px-5 py-4"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${sevBadge}">${alert.severity}</span></td>
-      <td class="px-5 py-4 font-semibold text-slate-900">${alert.title}</td>
-      <td class="px-5 py-4 text-slate-500">${alert.type}</td>
-      <td class="px-5 py-4 text-slate-900">${alert.area}</td>
-      <td class="px-5 py-4 text-slate-500">${alert.date}</td>
-      <td class="px-5 py-4 text-slate-500">${alert.time}</td>
-      <td class="px-5 py-4"><span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${stBadge}">${alert.status}</span></td>
+      <td class="px-5 py-4"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${sevBadge}">${escapar(alert.severity)}</span></td>
+      <td class="px-5 py-4 font-semibold text-slate-900">${escapar(alert.title)}</td>
+      <td class="px-5 py-4 text-slate-500">${escapar(alert.type)}</td>
+      <td class="px-5 py-4"><span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">${escapar(alert.area)}</span></td>
+      <td class="px-5 py-4 text-slate-500">${escapar(alert.date)}</td>
+      <td class="px-5 py-4 text-slate-500">${escapar(alert.time)}</td>
+      <td class="px-5 py-4"><span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${stBadge}">${escapar(alert.status)}</span></td>
       <td class="px-5 py-4">
-        <select onchange="mudarStatus(${alert.id}, this.value)" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs">
+        <select onchange="mudarStatus(${Number(alert.id)}, this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-brand-teal focus:outline-none">
           <option value="">Mudar status…</option>
           <option value="aberto">Em aberto</option>
           <option value="monitorando">Monitorando</option>
