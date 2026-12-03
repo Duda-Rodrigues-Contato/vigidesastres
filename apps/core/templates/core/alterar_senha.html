@@ -1,0 +1,29 @@
+{% extends 'components/app-shell.html' %}
+{% load static %}
+
+{% block title %}Alterar senha{% endblock %}
+{% block page_title %}Alterar senha{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'core/auth.css' %}">{% endblock %}
+
+{% block content %}
+<header class="mb-5">
+  <a href="{% url 'conta' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand-navy"><i data-lucide="arrow-left" class="h-4 w-4"></i>Minha conta</a>
+  <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-brand-navy md:text-3xl">Alterar senha</h1>
+  <p class="mt-1 text-sm text-slate-500">Por segurança, confirme a senha atual antes de definir a nova.</p>
+</header>
+
+<form method="post" class="max-w-xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6" novalidate data-carregando="Salvando…">
+  {% csrf_token %}
+  {% include "core/auth/_campo.html" with campo=form.old_password icone="lock-keyhole" senha=1 %}
+  {% include "core/auth/_campo.html" with campo=form.new_password1 icone="key-round" senha=1 medidor=1 %}
+  {% include "core/auth/_campo.html" with campo=form.new_password2 icone="key-round" senha=1 conferencia=1 %}
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-5">
+    <a href="{% url 'conta' %}" class="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</a>
+    <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-brand-teal px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-tealdark disabled:opacity-80">
+      <i data-lucide="check" class="h-4 w-4"></i>Salvar nova senha
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'core/auth.js' %}"></script>{% endblock %}

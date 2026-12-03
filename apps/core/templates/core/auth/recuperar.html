@@ -1,0 +1,25 @@
+{% extends "core/auth/base.html" %}
+{% block title %}Recuperar senha{% endblock %}
+
+{% block conteudo %}
+<a href="{% url 'login' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand-navy">
+  <i data-lucide="arrow-left" class="h-4 w-4"></i>Voltar para o login
+</a>
+
+<div class="mt-8 grid size-14 place-items-center rounded-2xl bg-brand-tealsoft text-brand-teal">
+  <i data-lucide="key-round" class="h-7 w-7"></i>
+</div>
+<h2 class="mt-5 text-2xl font-bold tracking-tight text-brand-navy">Esqueceu a senha?</h2>
+<p class="mt-1.5 text-sm text-slate-500">Sem problema. Informe o e-mail da sua conta e enviaremos um link para criar uma nova senha.</p>
+
+<form method="post" class="mt-8 space-y-5" data-carregando="Enviando…" novalidate>
+  {% csrf_token %}
+  {% include "core/auth/_campo.html" with campo=form.email icone="mail" %}
+  <button type="submit"
+    class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-navy/20 transition-all hover:-translate-y-px hover:bg-[#0a2f52] focus:outline-none focus:ring-4 focus:ring-brand-navy/25">
+    <i data-lucide="send" class="h-4 w-4"></i>Enviar link de recuperação
+  </button>
+</form>
+
+{% include "core/auth/_passos.html" with passo=1 %}
+{% endblock %}

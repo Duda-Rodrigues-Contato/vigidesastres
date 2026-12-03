@@ -1,0 +1,135 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Entrar{% endblock %} · Sentinela — SMS Recife</title>
+  <link rel="icon" href="{% static 'core/logo-transparente.png' %}">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { brand: { navy: '#0D3B66', teal: '#00A896', tealdark: '#008577', tealsoft: '#E0F5F2', orange: '#F46036' } },
+          fontFamily: { sans: ['"DM Sans"', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/auth.css' %}">
+</head>
+
+<body class="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased">
+  <div class="grid min-h-screen lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+
+    <!-- Painel da marca -->
+    <aside class="relative hidden overflow-hidden bg-brand-navy text-white lg:flex lg:flex-col lg:justify-between">
+      <div class="grade-fundo absolute inset-0"></div>
+      <div class="flutuar absolute -left-24 top-1/3 h-80 w-80 rounded-full bg-brand-teal/30 blur-3xl"></div>
+      <div class="flutuar absolute -right-16 bottom-10 h-64 w-64 rounded-full bg-brand-orange/20 blur-3xl" style="animation-delay:-4s"></div>
+
+      <div class="relative flex items-center gap-3 px-12 pt-10 xl:px-16">
+        <div class="grid size-12 place-items-center rounded-xl bg-white p-1.5 shadow-lg shadow-black/20">
+          <img src="{% static 'core/logo-transparente.png' %}" alt="" class="h-full w-full object-contain">
+        </div>
+        <div>
+          <div class="text-xl font-bold tracking-tight">Sentinela</div>
+          <div class="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">SMS · Recife</div>
+        </div>
+      </div>
+
+      <div class="relative px-12 xl:px-16">
+        <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200">
+          <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-teal opacity-75"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-brand-teal"></span></span>
+          Monitoramento integrado de desastres e saúde
+        </span>
+        <h1 class="mt-6 max-w-lg text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl">
+          Antecipe o risco.<br><span class="text-brand-teal">Proteja quem mais precisa.</span>
+        </h1>
+        <p class="mt-5 max-w-md text-base leading-relaxed text-slate-300">
+          Chuva, maré, calor e arboviroses num só painel, por distrito sanitário, para a vigilância
+          agir antes do problema chegar à porta da unidade de saúde.
+        </p>
+
+        <ul class="mt-10 grid max-w-lg grid-cols-2 gap-3">
+          <li class="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+            <i data-lucide="cloud-rain" class="h-5 w-5 text-brand-teal"></i>
+            <div class="mt-2 text-sm font-semibold">Chuva e maré</div>
+            <div class="mt-0.5 text-xs leading-snug text-slate-400">Pluviômetros e tábua de marés em tempo quase real</div>
+          </li>
+          <li class="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+            <i data-lucide="bell-ring" class="h-5 w-5 text-brand-orange"></i>
+            <div class="mt-2 text-sm font-semibold">Alertas por distrito</div>
+            <div class="mt-0.5 text-xs leading-snug text-slate-400">Gatilhos automáticos e acompanhamento das ações</div>
+          </li>
+          <li class="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+            <i data-lucide="bug" class="h-5 w-5 text-brand-teal"></i>
+            <div class="mt-2 text-sm font-semibold">Arboviroses</div>
+            <div class="mt-0.5 text-xs leading-snug text-slate-400">Dengue, zika e chikungunya semana a semana</div>
+          </li>
+          <li class="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+            <i data-lucide="trending-up" class="h-5 w-5 text-brand-orange"></i>
+            <div class="mt-2 text-sm font-semibold">Previsão de demanda</div>
+            <div class="mt-0.5 text-xs leading-snug text-slate-400">Modelos que estimam a procura nas unidades</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="relative px-12 pb-10 xl:px-16">
+        <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Fontes integradas</div>
+        <div class="mt-3 flex flex-wrap gap-2 text-xs font-medium text-slate-200">
+          <span class="rounded-md bg-white/10 px-2.5 py-1">CEMADEN</span>
+          <span class="rounded-md bg-white/10 px-2.5 py-1">INMET</span>
+          <span class="rounded-md bg-white/10 px-2.5 py-1">InfoDengue</span>
+          <span class="rounded-md bg-white/10 px-2.5 py-1">Tábua de marés</span>
+          <span class="rounded-md bg-white/10 px-2.5 py-1">CNES</span>
+          <span class="rounded-md bg-white/10 px-2.5 py-1">Defesa Civil</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Formulário -->
+    <main class="flex min-h-screen flex-col">
+      <div class="flex items-center gap-3 px-6 pt-6 lg:hidden">
+        <div class="grid size-10 place-items-center rounded-lg bg-brand-navy p-1.5">
+          <img src="{% static 'core/logo-transparente.png' %}" alt="" class="h-full w-full object-contain">
+        </div>
+        <div>
+          <div class="font-bold text-brand-navy">Sentinela</div>
+          <div class="text-[11px] font-semibold uppercase tracking-widest text-brand-teal">SMS · Recife</div>
+        </div>
+      </div>
+
+      <div class="flex flex-1 items-center justify-center px-6 py-10 sm:px-10">
+        <div class="aparecer w-full {% block largura %}max-w-md{% endblock %}">
+          {% if messages %}
+          <div class="mb-6 space-y-2">
+            {% for m in messages %}
+            <div data-some class="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm {% if m.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% elif m.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-sky-200 bg-sky-50 text-sky-800{% endif %}">
+              <i data-lucide="{% if m.tags == 'success' %}check-circle-2{% elif m.tags == 'error' %}alert-circle{% else %}info{% endif %}" class="mt-0.5 h-4 w-4 shrink-0"></i>
+              <span>{{ m }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% block conteudo %}{% endblock %}
+        </div>
+      </div>
+
+      <footer class="flex flex-col items-center justify-between gap-2 border-t border-slate-200 px-6 py-5 text-xs text-slate-500 sm:flex-row sm:px-10">
+        <span>© {% now "Y" %} Sentinela · Secretaria de Saúde do Recife</span>
+        <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="h-3.5 w-3.5 text-brand-teal"></i>Conexão protegida · dados tratados conforme a LGPD</span>
+      </footer>
+    </main>
+  </div>
+
+  {% block extra %}{% endblock %}
+  <script src="{% static 'core/auth.js' %}"></script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

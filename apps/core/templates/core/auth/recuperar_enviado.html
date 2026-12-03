@@ -1,0 +1,31 @@
+{% extends "core/auth/base.html" %}
+{% block title %}Verifique seu e-mail{% endblock %}
+
+{% block conteudo %}
+<div class="text-center">
+  <div class="mx-auto grid size-16 place-items-center rounded-full bg-brand-tealsoft text-brand-teal ring-8 ring-brand-tealsoft/50">
+    <i data-lucide="mail-check" class="h-8 w-8"></i>
+  </div>
+  <h2 class="mt-6 text-2xl font-bold tracking-tight text-brand-navy">Verifique seu e-mail</h2>
+  <p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
+    Se houver uma conta com o e-mail informado, você receberá em instantes um link para criar uma nova senha.
+    O link vale por 3 dias e só pode ser usado uma vez.
+  </p>
+</div>
+
+<ul class="mt-8 space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+  <li class="flex items-start gap-2"><i data-lucide="inbox" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400"></i>Confira também a caixa de spam ou lixo eletrônico.</li>
+  <li class="flex items-start gap-2"><i data-lucide="clock" class="mt-0.5 h-4 w-4 shrink-0 text-slate-400"></i>Não chegou em alguns minutos? Tente de novo ou fale com a coordenação.</li>
+</ul>
+
+<div class="mt-8 flex flex-col gap-3 sm:flex-row">
+  <a href="{% url 'login' %}" class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-semibold text-white hover:bg-[#0a2f52]">
+    <i data-lucide="log-in" class="h-4 w-4"></i>Voltar ao login
+  </a>
+  <a href="{% url 'recuperar_senha' %}" class="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+    <i data-lucide="rotate-ccw" class="h-4 w-4"></i>Reenviar
+  </a>
+</div>
+
+{% include "core/auth/_passos.html" with passo=2 %}
+{% endblock %}

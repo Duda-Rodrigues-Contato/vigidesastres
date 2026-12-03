@@ -1,0 +1,10 @@
+<div class="grid grid-cols-2 rounded-xl bg-slate-200/70 p-1 text-sm font-semibold" role="tablist">
+  <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" role="tab" aria-selected="{% if aba == 'entrar' %}true{% else %}false{% endif %}"
+    class="flex items-center justify-center gap-2 rounded-lg py-2 transition-all {% if aba == 'entrar' %}bg-white text-brand-navy shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
+    <i data-lucide="log-in" class="h-4 w-4"></i>Entrar
+  </a>
+  <a href="{% url 'cadastro' %}" role="tab" aria-selected="{% if aba == 'cadastro' %}true{% else %}false{% endif %}"
+    class="flex items-center justify-center gap-2 rounded-lg py-2 transition-all {% if aba == 'cadastro' %}bg-white text-brand-navy shadow-sm{% else %}text-slate-500 hover:text-slate-800{% endif %}">
+    <i data-lucide="user-plus" class="h-4 w-4"></i>Criar conta
+  </a>
+</div>

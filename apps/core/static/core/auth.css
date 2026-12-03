@@ -1,0 +1,52 @@
+/* Campos das telas de acesso e da página "Minha conta" (o resto do visual vem do Tailwind). */
+.campo {
+  width: 100%;
+  border-radius: 0.625rem;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  padding: 0.7rem 0.875rem 0.7rem 2.6rem;
+  font-size: 0.9rem;
+  color: #0f172a;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+  appearance: none;
+}
+.campo::placeholder { color: #94a3b8; }
+.campo:hover { border-color: #94a3b8; }
+.campo:focus { outline: none; border-color: #00A896; box-shadow: 0 0 0 4px rgba(0, 168, 150, .15); }
+select.campo {
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .85rem center;
+}
+.campo-sem-icone .campo { padding-left: 0.875rem; }
+.campo-com-olho .campo { padding-right: 2.75rem; }
+.campo-erro .campo { border-color: #ef4444; background: #fef2f2; }
+.campo-erro .campo:focus { box-shadow: 0 0 0 4px rgba(239, 68, 68, .15); }
+
+.campo-icone {
+  position: absolute; left: .85rem; top: 50%; transform: translateY(-50%);
+  width: 1.05rem; height: 1.05rem; color: #94a3b8; pointer-events: none;
+}
+.campo:focus ~ .campo-icone, .relative:focus-within > .campo-icone { color: #00A896; }
+
+/* Medidor de força da senha */
+.forca-barra { height: 4px; flex: 1; border-radius: 9999px; background: #e2e8f0; transition: background-color .2s; }
+
+/* Painel da marca: grade sutil e brilhos */
+.grade-fundo {
+  background-image:
+    linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 30% 40%, #000 30%, transparent 75%);
+}
+@keyframes flutuar { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-14px) } }
+.flutuar { animation: flutuar 9s ease-in-out infinite; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.aparecer { animation: aparecer .45s ease-out both; }
+@keyframes girar { to { transform: rotate(360deg) } }
+.girando { animation: girar .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .flutuar, .aparecer { animation: none; } }
+
+dialog::backdrop { background: rgba(13, 59, 102, .55); backdrop-filter: blur(3px); }

@@ -1,0 +1,47 @@
+{% comment %}
+Campo com ícone, erro e extras opcionais.
+Uso: {% include "core/auth/_campo.html" with campo=form.email icone="mail" %}
+Opções: senha=1 (botão de olho + aviso de Caps Lock), medidor=1 (força da senha), conferencia=1 (confere a confirmação)
+{% endcomment %}
+<div class="{% if campo.errors %}campo-erro{% endif %} {% if senha %}campo-com-olho{% endif %} {% if not icone %}campo-sem-icone{% endif %}">
+  <div class="flex items-center justify-between">
+    <label for="{{ campo.id_for_label }}" class="text-sm font-semibold text-slate-700">{{ campo.label }}</label>
+    {% if extra_rotulo %}{{ extra_rotulo|safe }}{% endif %}
+  </div>
+  <div class="relative mt-1.5">
+    {{ campo }}
+    {% if icone %}<i data-lucide="{{ icone }}" class="campo-icone"></i>{% endif %}
+    {% if senha %}
+    <button type="button" data-mostrar-senha="{{ campo.id_for_label }}" aria-label="Mostrar senha"
+      class="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
+      <i data-lucide="eye" class="h-4 w-4"></i>
+    </button>
+    {% endif %}
+  </div>
+  {% if senha %}
+  <p data-capslock="{{ campo.id_for_label }}" class="hidden mt-1.5 text-xs font-medium text-amber-600">
+    <i data-lucide="arrow-big-up" class="inline h-3.5 w-3.5 -mt-0.5"></i> Caps Lock está ativado
+  </p>
+  {% endif %}
+  {% if medidor %}
+  <div data-medidor="{{ campo.id_for_label }}" class="mt-2.5">
+    <div class="flex gap-1.5">
+      <span class="forca-barra"></span><span class="forca-barra"></span><span class="forca-barra"></span><span class="forca-barra"></span><span class="forca-barra"></span>
+    </div>
+    <div class="mt-1.5 flex items-center justify-between text-xs">
+      <span class="text-slate-500">Força da senha</span>
+      <span data-rotulo class="font-semibold text-slate-400">Digite uma senha</span>
+    </div>
+    <ul class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+      <li data-regra="tamanho" class="flex items-center gap-1.5 text-slate-400"><span data-marca><i data-lucide="circle" class="h-4 w-4"></i></span>8+ caracteres</li>
+      <li data-regra="maiuscula" class="flex items-center gap-1.5 text-slate-400"><span data-marca><i data-lucide="circle" class="h-4 w-4"></i></span>Maiúscula e minúscula</li>
+      <li data-regra="numero" class="flex items-center gap-1.5 text-slate-400"><span data-marca><i data-lucide="circle" class="h-4 w-4"></i></span>Um número</li>
+      <li data-regra="simbolo" class="flex items-center gap-1.5 text-slate-400"><span data-marca><i data-lucide="circle" class="h-4 w-4"></i></span>Um símbolo (!@#…)</li>
+    </ul>
+  </div>
+  {% endif %}
+  {% if conferencia %}<p data-conferencia="{{ campo.id_for_label }}" class="hidden"></p>{% endif %}
+  {% for erro in campo.errors %}
+  <p class="mt-1.5 flex items-start gap-1 text-xs font-medium text-red-600"><i data-lucide="alert-circle" class="mt-px h-3.5 w-3.5 shrink-0"></i>{{ erro }}</p>
+  {% endfor %}
+</div>

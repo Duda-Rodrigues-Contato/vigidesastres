@@ -1,0 +1,15 @@
+{% extends "core/auth/base.html" %}
+{% block title %}Senha alterada{% endblock %}
+
+{% block conteudo %}
+<div class="text-center">
+  <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/60">
+    <i data-lucide="party-popper" class="h-8 w-8"></i>
+  </div>
+  <h2 class="mt-6 text-2xl font-bold tracking-tight text-brand-navy">Senha alterada!</h2>
+  <p class="mx-auto mt-2 max-w-sm text-sm text-slate-500">Tudo certo. Agora é só entrar com a nova senha.</p>
+  <a href="{% url 'login' %}" class="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 py-3 text-sm font-semibold text-white hover:bg-[#0a2f52]">
+    Ir para o login <i data-lucide="arrow-right" class="h-4 w-4"></i>
+  </a>
+</div>
+{% endblock %}

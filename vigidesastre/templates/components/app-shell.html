@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Sentilena{% endblock %} — SMS Recife</title>
+  <title>{% block title %}Sentinela{% endblock %} — SMS Recife</title>
   <link rel="icon" href="{% static 'core/logo-transparente.png' %}">
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -77,10 +77,29 @@
       <button class="p-2 text-brand-navy" onclick="toggleMobileMenu()" aria-label="Abrir menu">
         <i data-lucide="menu" class="h-5 w-5"></i>
       </button>
-      <span class="truncate font-bold text-brand-navy">{% block page_title %}Sentilena{% endblock %}</span>
-      <div class="flex size-9 items-center justify-center rounded-full bg-brand-teal text-xs font-bold text-white">VE
-      </div>
+      <span class="truncate font-bold text-brand-navy">{% block page_title %}Sentinela{% endblock %}</span>
+      <a href="{% url 'conta' %}" title="Minha conta" class="flex size-9 items-center justify-center rounded-full bg-brand-teal text-xs font-bold text-white">{{ usuario_iniciais|default:"VE" }}</a>
     </div>
+
+    <!-- Avisos rápidos (login, logout, alterações) -->
+    {% if messages and not sem_toast %}
+    <div class="pointer-events-none fixed right-4 top-20 z-50 w-[min(24rem,calc(100vw-2rem))] space-y-2 lg:top-6">
+      {% for m in messages %}
+      <div data-toast class="pointer-events-auto flex items-start gap-3 rounded-xl border bg-white px-4 py-3 text-sm shadow-lg {% if m.tags == 'success' %}border-emerald-200{% elif m.tags == 'error' %}border-red-200{% else %}border-sky-200{% endif %}">
+        <i data-lucide="{% if m.tags == 'success' %}check-circle-2{% elif m.tags == 'error' %}alert-circle{% else %}info{% endif %}"
+          class="mt-0.5 h-5 w-5 shrink-0 {% if m.tags == 'success' %}text-emerald-500{% elif m.tags == 'error' %}text-red-500{% else %}text-sky-500{% endif %}"></i>
+        <span class="flex-1 font-medium text-slate-700">{{ m }}</span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-700" aria-label="Fechar"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      {% endfor %}
+    </div>
+    <script>
+      setTimeout(() => document.querySelectorAll('[data-toast]').forEach(t => {
+        t.style.transition = 'opacity .4s, transform .4s'; t.style.opacity = '0'; t.style.transform = 'translateX(1rem)';
+        setTimeout(() => t.remove(), 400);
+      }), 5000);
+    </script>
+    {% endif %}
 
     <main class="mx-auto min-h-screen max-w-[1600px] p-4 md:p-6 xl:p-8">
       {% block content %}{% endblock %}

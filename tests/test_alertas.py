@@ -73,8 +73,11 @@ def _alerta(chave="k1"):
 
 def test_telas_emitem_cookie_csrf_e_post_passa_com_o_token():
     """O JS lê o cookie csrftoken; sem ele, os POSTs levam 403 no navegador."""
+    from django.contrib.auth import get_user_model
     from django.test import Client
+    usuario = get_user_model().objects.create_user("csrf@sentinela.local", password="Senha-de-teste-123")
     navegador = Client(enforce_csrf_checks=True)  # o client padrão ignora CSRF e esconde o problema
+    navegador.force_login(usuario)  # o site exige login
     a = _alerta()
     url = f"/api/alertas/{a.id}/status/"
     corpo = {"status": "monitorando"}
@@ -88,6 +91,7 @@ def test_telas_emitem_cookie_csrf_e_post_passa_com_o_token():
     assert r.status_code == 200
 
     navegador2 = Client(enforce_csrf_checks=True)
+    navegador2.force_login(usuario)
     navegador2.get("/acoes/")
     assert "csrftoken" in navegador2.cookies
 

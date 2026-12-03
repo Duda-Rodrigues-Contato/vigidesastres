@@ -17,6 +17,21 @@ def _bulk_write_compativel(self, operacoes, **kwargs):
 
 
 @pytest.fixture
+def client(client, django_user_model, db):
+    """O site inteiro exige login: o `client` dos testes já entra logado.
+    Para testar a tela de login, use `anonimo`."""
+    usuario = django_user_model.objects.create_user("teste@sentinela.local", "teste@sentinela.local", "Senha-de-teste-123")
+    client.force_login(usuario)
+    return client
+
+
+@pytest.fixture
+def anonimo(db):
+    from django.test import Client
+    return Client()
+
+
+@pytest.fixture
 def cliente(monkeypatch):
     monkeypatch.setattr(mongomock.collection.Collection, "bulk_write", _bulk_write_compativel)
     return mongomock.MongoClient()

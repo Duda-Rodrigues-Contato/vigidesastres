@@ -1,0 +1,94 @@
+{% extends "core/auth/base.html" %}
+{% block title %}Criar conta{% endblock %}
+{% block largura %}max-w-xl{% endblock %}
+
+{% block conteudo %}
+{% include "core/auth/_abas.html" with aba="cadastro" %}
+
+<div class="mt-8">
+  <h2 class="text-2xl font-bold tracking-tight text-brand-navy">Crie sua conta</h2>
+  <p class="mt-1.5 text-sm text-slate-500">Leva menos de um minuto. Use seu e-mail institucional.</p>
+</div>
+
+{% if form.errors %}
+<div class="mt-6 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+  <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+  <span>Alguns campos precisam de atenção. Confira as mensagens abaixo.</span>
+</div>
+{% endif %}
+
+<form method="post" class="mt-6 space-y-6" data-carregando="Criando conta…" novalidate>
+  {% csrf_token %}
+
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+      <span class="grid size-5 place-items-center rounded-full bg-brand-navy text-[10px] text-white">1</span>Quem é você
+    </legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "core/auth/_campo.html" with campo=form.nome icone="user-round" %}
+      {% include "core/auth/_campo.html" with campo=form.email icone="mail" %}
+    </div>
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+      <span class="grid size-5 place-items-center rounded-full bg-brand-navy text-[10px] text-white">2</span>Onde você atua
+    </legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "core/auth/_campo.html" with campo=form.cargo icone="briefcase" %}
+      {% include "core/auth/_campo.html" with campo=form.unidade icone="building-2" %}
+    </div>
+    {% include "core/auth/_campo.html" with campo=form.telefone icone="phone" %}
+  </fieldset>
+
+  <fieldset class="space-y-4">
+    <legend class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+      <span class="grid size-5 place-items-center rounded-full bg-brand-navy text-[10px] text-white">3</span>Segurança
+    </legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>{% include "core/auth/_campo.html" with campo=form.senha1 icone="lock-keyhole" senha=1 medidor=1 %}</div>
+      <div>{% include "core/auth/_campo.html" with campo=form.senha2 icone="lock-keyhole" senha=1 conferencia=1 %}</div>
+    </div>
+  </fieldset>
+
+  <div>
+    <label class="flex cursor-pointer select-none items-start gap-2.5 text-sm text-slate-600">
+      <input type="checkbox" name="{{ form.termos.html_name }}" id="{{ form.termos.id_for_label }}" {% if form.termos.value %}checked{% endif %}
+        class="mt-0.5 size-4 shrink-0 rounded border-slate-300 accent-[#00A896]">
+      <span>Li e aceito os <button type="button" onclick="document.getElementById('termos').showModal()" class="font-semibold text-brand-teal hover:underline">termos de uso e a política de privacidade</button>.</span>
+    </label>
+    {% for erro in form.termos.errors %}
+    <p class="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ erro }}</p>
+    {% endfor %}
+  </div>
+
+  <button type="submit"
+    class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-teal px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-teal/25 transition-all hover:-translate-y-px hover:bg-brand-tealdark hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-brand-teal/30 disabled:translate-y-0 disabled:opacity-80">
+    <i data-lucide="user-check" class="h-4 w-4"></i>Criar conta e entrar
+  </button>
+
+  <p class="text-center text-sm text-slate-500">
+    Já tem conta? <a href="{% url 'login' %}" class="font-semibold text-brand-navy hover:underline">Entrar</a>
+  </p>
+</form>
+{% endblock %}
+
+{% block extra %}
+<dialog id="termos" class="w-full max-w-lg rounded-2xl p-0 shadow-2xl">
+  <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+    <h3 class="flex items-center gap-2 font-bold text-brand-navy"><i data-lucide="file-text" class="h-5 w-5 text-brand-teal"></i>Termos de uso</h3>
+    <button type="button" onclick="this.closest('dialog').close()" class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Fechar"><i data-lucide="x" class="h-5 w-5"></i></button>
+  </div>
+  <div class="max-h-[60vh] space-y-3 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-slate-600">
+    <p><strong class="text-slate-800">1. Finalidade.</strong> O Sentinela apoia a vigilância em saúde e a resposta a desastres no Recife. O acesso é pessoal e intransferível, para uso profissional.</p>
+    <p><strong class="text-slate-800">2. Dados pessoais.</strong> Coletamos nome, e-mail, cargo, unidade e telefone apenas para identificar quem acessa e registrar as ações tomadas, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+    <p><strong class="text-slate-800">3. Sigilo.</strong> As informações do painel são para apoio à decisão. Não divulgue dados operacionais fora dos canais oficiais.</p>
+    <p><strong class="text-slate-800">4. Registro de acessos.</strong> Entradas e ações no sistema são registradas para auditoria.</p>
+    <p><strong class="text-slate-800">5. Responsabilidade.</strong> Mantenha sua senha em segurança e saia do sistema ao usar computadores compartilhados.</p>
+  </div>
+  <div class="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
+    <button type="button" onclick="this.closest('dialog').close()" class="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Fechar</button>
+    <button type="button" onclick="document.getElementById('id_termos').checked = true; this.closest('dialog').close()" class="rounded-lg bg-brand-teal px-4 py-2 text-sm font-semibold text-white hover:bg-brand-tealdark">Li e aceito</button>
+  </div>
+</dialog>
+{% endblock %}

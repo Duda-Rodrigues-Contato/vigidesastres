@@ -1,0 +1,56 @@
+{% extends "core/auth/base.html" %}
+{% block title %}Entrar{% endblock %}
+
+{% block conteudo %}
+{% include "core/auth/_abas.html" with aba="entrar" %}
+
+<div class="mt-8">
+  <h2 class="text-2xl font-bold tracking-tight text-brand-navy">Bem-vindo(a) de volta</h2>
+  <p class="mt-1.5 text-sm text-slate-500">Entre com sua conta para acessar o painel de monitoramento.</p>
+</div>
+
+{% if form.non_field_errors %}
+<div class="mt-6 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+  <i data-lucide="shield-alert" class="mt-0.5 h-4 w-4 shrink-0"></i>
+  <div>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+</div>
+{% endif %}
+
+<form method="post" class="mt-6 space-y-5" data-carregando="Entrando…" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+
+  {% include "core/auth/_campo.html" with campo=form.username icone="mail" %}
+  {% url 'recuperar_senha' as url_recuperar %}
+  {% include "core/auth/_campo.html" with campo=form.password icone="lock-keyhole" senha=1 %}
+
+  <div class="flex items-center justify-between">
+    <label class="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
+      <input type="checkbox" name="{{ form.lembrar.html_name }}" id="{{ form.lembrar.id_for_label }}"
+        {% if form.lembrar.value %}checked{% endif %}
+        class="size-4 rounded border-slate-300 text-brand-teal accent-[#00A896] focus:ring-brand-teal">
+      {{ form.lembrar.label }}
+    </label>
+    <a href="{{ url_recuperar }}" class="text-sm font-semibold text-brand-teal hover:text-brand-tealdark hover:underline">Esqueceu a senha?</a>
+  </div>
+
+  <button type="submit"
+    class="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-navy/20 transition-all hover:-translate-y-px hover:bg-[#0a2f52] hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-brand-navy/25 disabled:translate-y-0 disabled:opacity-80">
+    Entrar no painel <i data-lucide="arrow-right" class="h-4 w-4"></i>
+  </button>
+</form>
+
+<div class="my-8 flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-slate-400">
+  <span class="h-px flex-1 bg-slate-200"></span>ainda não tem acesso?<span class="h-px flex-1 bg-slate-200"></span>
+</div>
+
+<a href="{% url 'cadastro' %}"
+  class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-teal hover:bg-brand-tealsoft hover:text-brand-tealdark">
+  <i data-lucide="user-plus" class="h-4 w-4"></i>Criar uma conta
+</a>
+
+<p class="mt-8 flex items-start gap-2 rounded-xl bg-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-500">
+  <i data-lucide="info" class="mt-px h-4 w-4 shrink-0 text-slate-400"></i>
+  Acesso restrito a profissionais da rede municipal de saúde e órgãos parceiros. Os acessos são registrados.
+</p>
+{% endblock %}
