@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Entrar{% endblock %} · Sentinela — SMS Recife</title>
   <link rel="icon" href="{% static 'core/logo-transparente.png' %}">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{% static 'core/vendor/tailwindcss-3.4.17.js' %}"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -17,7 +17,7 @@
       }
     }
   </script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js" integrity="sha384-79V7K2ABx1XIcmhJL1nqxIhJIS15boHtocvm5iUGC1xZ+f/rBP81SSy2YJm/k6OG" crossorigin="anonymous"></script>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'core/auth.css' %}">
 </head>

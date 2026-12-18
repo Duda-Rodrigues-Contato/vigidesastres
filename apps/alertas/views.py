@@ -22,6 +22,21 @@ def _corpo_json(request):
     return dados if isinstance(dados, dict) else None
 
 
+# Mudar alerta e registrar ação exigem permissão (grupo "Equipe de resposta" ou dada no /admin/).
+# Estar logado só dá leitura: o cadastro é aberto, e cargo/unidade são escolhidos pela própria pessoa.
+PERM_STATUS_ALERTA = "alertas.change_alerta"
+PERM_CRIAR_ACAO = "alertas.add_acaoresposta"
+
+
+def _sem_permissao():
+    return JsonResponse({"erro": "Você não tem permissão para esta operação. Peça acesso à coordenação."},
+                        status=403)
+
+
+def _quem(request):
+    return request.user.get_full_name() or request.user.get_username()
+
+
 def _alerta_para_tela(a):
     quando = timezone.localtime(a.criado_em)
     return {"id": a.id, "severity": a.nivel, "title": a.titulo, "type": a.tipo, "area": a.distrito,
@@ -47,6 +62,8 @@ def alertas_view(request):
 
 @require_POST
 def alterar_status_alerta(request, pk):
+    if not request.user.has_perm(PERM_STATUS_ALERTA):
+        return _sem_permissao()
     alerta = get_object_or_404(Alerta, pk=pk)
     dados = _corpo_json(request)
     if dados is None:
@@ -55,7 +72,8 @@ def alterar_status_alerta(request, pk):
     if status not in Alerta.Status.values:
         return JsonResponse({"erro": "status inválido"}, status=400)
     alerta.status = status
-    alerta.save(update_fields=["status", "atualizado_em"])
+    alerta.atualizado_por = _quem(request)[:150]
+    alerta.save(update_fields=["status", "atualizado_por", "atualizado_em"])
     return JsonResponse(_alerta_para_tela(alerta))
 
 
@@ -67,6 +85,8 @@ def acoes_view(request):
 
 @require_POST
 def criar_acao(request):
+    if not request.user.has_perm(PERM_CRIAR_ACAO):
+        return _sem_permissao()
     dados = _corpo_json(request)
     if dados is None:
         return JsonResponse({"erro": "JSON inválido"}, status=400)
@@ -76,7 +96,8 @@ def criar_acao(request):
         acao = AcaoResposta(nome=(dados.get("name") or "").strip(),
                             equipe=(dados.get("team") or "").strip() or "Equipe designada",
                             distrito=dados.get("district") or "", data=date.fromisoformat(dados.get("date") or ""),
-                            status=status, alerta_id=dados.get("alerta") or None)
+                            status=status, alerta_id=dados.get("alerta") or None,
+                            responsavel=_quem(request)[:120])
         acao.full_clean()
     except ValueError:
         return JsonResponse({"erro": "data inválida"}, status=400)

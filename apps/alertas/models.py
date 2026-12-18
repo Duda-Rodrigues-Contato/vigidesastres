@@ -28,6 +28,7 @@ class Alerta(models.Model):
     motivo = models.TextField(help_text="Por que o alerta foi gerado: os dados e o limiar usados")
     origem = models.CharField(max_length=10, choices=Origem.choices, default=Origem.GATILHO)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ABERTO)
+    atualizado_por = models.CharField(max_length=150, blank=True, help_text="Quem mudou o status pela última vez")
     # identifica o mesmo alerta em coletas diferentes: gerar de novo atualiza, não duplica
     chave = models.CharField(max_length=200, unique=True)
     dados = models.JSONField(default=dict, blank=True, help_text="Dados que motivaram o alerta")

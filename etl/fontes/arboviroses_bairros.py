@@ -137,7 +137,7 @@ class ArbovirosesBairros(Conector):
     def extrair(self):
         """Já devolve contagens por bairro: {populacao, arquivos: [{doenca, ano, contagem, qualidade}]}."""
         populacao = ibge.populacao_por_bairro(ibge.linhas_do_recife())
-        pacote = dataset_por_titulo("dengue", TITULO)
+        pacote = dataset_por_titulo("dengue", TITULO, organizacoes={"secretaria-de-saude"})
         if not pacote:
             raise ValueError(f"dataset '{TITULO}' não encontrado no portal")
         arquivos, falhas = [], []

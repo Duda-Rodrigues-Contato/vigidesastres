@@ -81,7 +81,8 @@ class DefesaCivil(Conector):
         self.descartadas = 0  # linhas sem data válida
 
     def _recursos(self):
-        pacote = dataset_por_titulo("Defesa Civil", "atendimentos da defesa civil")
+        pacote = dataset_por_titulo("Defesa Civil", "atendimentos da defesa civil",
+                                    organizacoes={"secretaria-executiva-de-defesa-civil"})
         if not pacote:
             raise ValueError("dataset da Defesa Civil não encontrado no portal")
         por_ano = {}

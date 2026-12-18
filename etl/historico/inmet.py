@@ -30,6 +30,7 @@ from etl.destinos import obter_destino
 from etl.destinos.base import Carga
 
 URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{ano}.zip"
+LIMITE_CSV_BYTES = 50 * 1024 * 1024  # um ano de uma estação tem ~1 MB
 ESTACAO = "A301"  # Recife (automática)
 RECIFE = timezone(timedelta(hours=-3))
 TABELA = "silver.chuva_inmet_dia"
@@ -41,6 +42,8 @@ def csv_da_estacao(conteudo_zip, estacao=ESTACAO):
     """O texto do CSV da estação dentro do ZIP do ano; None se não houver."""
     with zipfile.ZipFile(io.BytesIO(conteudo_zip)) as z:
         nome = next((n for n in z.namelist() if f"_{estacao}_" in n.upper()), None)
+        if nome and z.getinfo(nome).file_size > LIMITE_CSV_BYTES:  # confere antes de descompactar
+            raise ValueError(f"CSV da estação {nome} grande demais ({z.getinfo(nome).file_size:,} bytes)")
         return decodificar(z.read(nome)) if nome else None
 
 

@@ -37,7 +37,7 @@ def test_arquivos_e_contagem():
 def _portal(monkeypatch):
     monkeypatch.setattr(arbo.ibge, "linhas_do_recife", lambda: [])
     monkeypatch.setattr(arbo.ibge, "populacao_por_bairro", lambda linhas: POPULACAO)
-    monkeypatch.setattr(arbo, "dataset_por_titulo", lambda *a: PACOTE)
+    monkeypatch.setattr(arbo, "dataset_por_titulo", lambda *a, **k: PACOTE)
     monkeypatch.setattr(arbo, "campos_disponiveis", lambda rid: {"CLASSI_FIN", "NM_BAIRRO", "ID_MN_RESI", "DT_NASC"})
     monkeypatch.setattr(arbo, "get_bytes", lambda url, **k: CSV_2019)
     pedidos = []

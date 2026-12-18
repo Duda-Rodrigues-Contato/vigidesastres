@@ -17,12 +17,16 @@ URL = ("https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Seto
 COD_RECIFE = "2611606"
 POPULACAO_RECIFE_2022 = 1_488_920
 FONTE = "IBGE, Censo 2022"
+LIMITE_CSV_BYTES = 200 * 1024 * 1024  # o CSV de verdade tem poucos MB
 
 
 def linhas_do_recife():
     """As linhas do CSV do IBGE que são do Recife, como vieram (dado público, agregado)."""
     zip_ = zipfile.ZipFile(io.BytesIO(get_bytes(URL, timeout=300)))
     nome = next(n for n in zip_.namelist() if n.lower().endswith(".csv"))
+    tamanho = zip_.getinfo(nome).file_size  # confere antes de descompactar (zip bomb)
+    if tamanho > LIMITE_CSV_BYTES:
+        raise ValueError(f"CSV do IBGE descompactado teria {tamanho:,} bytes; limite {LIMITE_CSV_BYTES:,}")
     leitor = csv.DictReader(io.StringIO(zip_.read(nome).decode("latin-1")), delimiter=";")
     return [l for l in leitor if l["CD_MUN"] == COD_RECIFE]
 

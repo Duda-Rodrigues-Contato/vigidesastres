@@ -8,6 +8,20 @@ import csv
 
 from django.http import HttpResponse
 
+# Células que o Excel/LibreOffice leriam como fórmula (=HYPERLINK, DDE...): ganham um apóstrofo na frente.
+_INICIO_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _celula_segura(valor):
+    """Neutraliza fórmula em célula de texto do CSV. Números ficam como estão (negativo continua número)."""
+    if isinstance(valor, str) and valor.startswith(_INICIO_DE_FORMULA):
+        return "'" + valor
+    return valor
+
+
+def _linha_segura(valores):
+    return [_celula_segura(v) for v in valores]
+
 from apps.alertas.models import AcaoResposta, Alerta
 from apps.painel.saude import saude_dos_dados
 from apps.painel.situacao import resumo_geral, situacao_por_distrito
@@ -214,8 +228,8 @@ def situacao_csv(request):
     w.writerow(["Distrito", "Situação", "Chuva 24h (mm)", "Pluviômetro", "Chuva 72h (mm)",
                 "Previsão 24h (mm)", "Alertas abertos", "Motivos"])
     for d in situacao:
-        w.writerow([d["nome"], d["nivel"], d["chuva_24h_mm"], d["estacao_24h"], d["chuva_72h_mm"],
-                    d["previsao_24h_mm"], d["alertas_abertos"], " | ".join(d["motivos"])])
+        w.writerow(_linha_segura([d["nome"], d["nivel"], d["chuva_24h_mm"], d["estacao_24h"], d["chuva_72h_mm"],
+                                  d["previsao_24h_mm"], d["alertas_abertos"], " | ".join(d["motivos"])]))
     return resposta
 
 
@@ -355,8 +369,8 @@ def calendario_csv(request):
     w.writerow(["Distrito", "Mês", "Atendimentos reativos por dia (média 2014-2024)", "Índice (mês / média do distrito)",
                 "Ano mais calmo", "Média no ano mais calmo", "Ano mais intenso", "Média no ano mais intenso"])
     for m in meses:
-        w.writerow([m["distrito"], m["mes"], m["media_dia"], m["indice"], m["ano_calmo"], m["media_ano_calmo"],
-                    m["ano_intenso"], m["media_ano_intenso"]])
+        w.writerow(_linha_segura([m["distrito"], m["mes"], m["media_dia"], m["indice"], m["ano_calmo"],
+                                  m["media_ano_calmo"], m["ano_intenso"], m["media_ano_intenso"]]))
     return resposta
 
 

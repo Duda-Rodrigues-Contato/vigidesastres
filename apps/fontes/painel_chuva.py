@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from dominio import limiares
+from dominio.avisos import link_seguro
 from dominio.distritos import nome_distrito
 
 from .repositorios import avisos as repo_avisos
@@ -172,7 +173,8 @@ def proximas_48h(distritos, mare):
 
 def avisos_oficiais():
     """Avisos do INMET em vigor ou a começar, com datas no fuso certo para a tela."""
-    return [{**a, "inicio": _utc(a.get("inicio")), "fim": _utc(a.get("fim"))}
+    # o link é conferido de novo na leitura: avisos gravados antes da checagem no ETL continuam no banco
+    return [{**a, "inicio": _utc(a.get("inicio")), "fim": _utc(a.get("fim")), "link": link_seguro(a.get("link"))}
             for a in repo_avisos.vigentes_e_proximos()]
 
 

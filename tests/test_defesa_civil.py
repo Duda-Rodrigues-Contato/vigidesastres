@@ -15,7 +15,7 @@ PACOTE = {"resources": [{"name": "Atendimentos 2024", "format": "CSV", "url": "h
 
 
 def _portal_falso(monkeypatch):
-    monkeypatch.setattr(defesa_civil, "dataset_por_titulo", lambda *a: PACOTE)
+    monkeypatch.setattr(defesa_civil, "dataset_por_titulo", lambda *a, **k: PACOTE)
     monkeypatch.setattr(defesa_civil, "get_bytes", lambda url, timeout=None: CSV)
 
 
@@ -65,7 +65,7 @@ CSV_DESLOCADO = (
 
 
 def test_layout_deslocado_le_data_certa_e_ignora_endereco(destino, monkeypatch):
-    monkeypatch.setattr(defesa_civil, "dataset_por_titulo", lambda *a: PACOTE)
+    monkeypatch.setattr(defesa_civil, "dataset_por_titulo", lambda *a, **k: PACOTE)
     monkeypatch.setattr(defesa_civil, "get_bytes", lambda url, timeout=None: CSV_DESLOCADO)
     DefesaCivil(destino, anos=[2024]).executar()
     d = destino.banco["silver_defesa_civil_bairro_dia"].find_one()

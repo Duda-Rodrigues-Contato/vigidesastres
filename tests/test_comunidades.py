@@ -17,7 +17,7 @@ PACOTE = {"title": "Relação das favelas", "name": "favelas", "resources": [{"f
 
 
 def _portal(monkeypatch):
-    monkeypatch.setattr(comunidades, "dataset_por_titulo", lambda *a: PACOTE)
+    monkeypatch.setattr(comunidades, "dataset_por_titulo", lambda *a, **k: PACOTE)
     monkeypatch.setattr(comunidades, "get_bytes", lambda url, **k: json.dumps({"features": FEATURES}).encode())
 
 

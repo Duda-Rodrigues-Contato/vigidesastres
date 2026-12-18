@@ -53,7 +53,7 @@ class Comunidades(Conector):
     descricao = "Comunidades de Interesse Social, levantamento de 2014 (portal do Recife)"
 
     def extrair(self):
-        pacote = dataset_por_titulo("favelas", "favelas")
+        pacote = dataset_por_titulo("favelas", "favelas", organizacoes={"secretaria-de-habitacao"})
         if not pacote:
             raise ValueError("dataset das comunidades (favelas) não encontrado no portal")
         recurso = recurso_por_formato(pacote, "GEOJSON")

@@ -4,18 +4,22 @@ from etl import config
 from etl.comum.http import get_json
 
 
-def dataset_por_titulo(busca, trecho_titulo, filtro=None):
-    """O primeiro dataset da busca cujo título contém o trecho.
+def dataset_por_titulo(busca, trecho_titulo, filtro=None, organizacoes=None):
+    """O primeiro dataset da busca cujo título contém o trecho e que é publicado por uma das organizações.
 
     filtro é o fq do CKAN (ex.: "tags:CREAS"), para datasets que a busca
-    por texto não acha.
+    por texto não acha. organizacoes (nomes do CKAN, ex.: "secretaria-de-saude") fixa quem
+    publica: um dataset de título parecido criado por outro publicador do portal não é usado.
     """
+    if not organizacoes:
+        raise ValueError("informe as organizações que publicam o dataset (organizacoes=...)")
     params = {"q": busca, "rows": 20}
     if filtro:
         params["fq"] = filtro
     res = get_json(f"{config.CKAN_RECIFE}/package_search", params)
     trecho = trecho_titulo.lower()
-    return next((p for p in res["result"]["results"] if trecho in p["title"].lower()), None)
+    return next((p for p in res["result"]["results"]
+                 if trecho in p["title"].lower() and (p.get("organization") or {}).get("name") in organizacoes), None)
 
 def pacote_por_id(id_dataset):
     """O dataset pelo identificador da URL (ex.: 'distritos-sanitarios')."""
@@ -48,6 +52,10 @@ def ler_datastore(resource_id, campos=None):
         if not lote:
             break
         linhas += lote
+        # teto próprio: não confia só no "total" que o servidor informa
+        if len(linhas) > config.MAX_LINHAS_DATASTORE:
+            raise ValueError(f"recurso {resource_id} passou de {config.MAX_LINHAS_DATASTORE:,} linhas; "
+                             "leitura interrompida")
         params["offset"] += len(lote)
         if params["offset"] >= res.get("total", 0):
             break

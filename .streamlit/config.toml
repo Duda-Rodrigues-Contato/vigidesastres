@@ -1,0 +1,9 @@
+# Configuração do painel de ML (app_ml.py).
+# O painel não tem login e pode gravar no MongoDB: ele só escuta na própria máquina.
+# O Streamlit lê este arquivo da pasta de onde o comando é rodado: rode da raiz do repositório.
+[server]
+address = "127.0.0.1"
+headless = true
+
+[browser]
+gatherUsageStats = false

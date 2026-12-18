@@ -51,3 +51,22 @@ def test_so_recife_acumula_e_repositorio(destino, monkeypatch):
     monkeypatch.setattr(conexao, "banco", lambda: b)
     vigentes = repo_avisos.vigentes_e_proximos()
     assert [v["id"] for v in vigentes] == ["1"] and vigentes[0]["nivel"] == 2        # o 3 já terminou
+
+
+def test_link_que_nao_e_http_nao_vira_href():
+    from dominio.avisos import link_seguro
+    feed = FEED.replace("https://avisos.inmet.gov.br/1", "javascript:alert(document.cookie)")
+    assert ler_feed(feed)[0]["link"] is None
+    for ruim in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,<script>x</script>",
+                 "vbscript:x", "//sem-esquema.com", "", None]:
+        assert link_seguro(ruim) is None, ruim
+    assert link_seguro("https://avisos.inmet.gov.br/1") == "https://avisos.inmet.gov.br/1"
+
+
+def test_link_ruim_ja_gravado_e_filtrado_na_leitura(monkeypatch):
+    from apps.fontes import painel_chuva
+    fim = datetime.now(timezone.utc) + timedelta(days=1)
+    monkeypatch.setattr(repo_avisos, "vigentes_e_proximos", lambda: [
+        {"evento": "Chuva", "inicio": fim, "fim": fim, "link": "javascript:alert(1)"},
+        {"evento": "Chuva", "inicio": fim, "fim": fim, "link": "https://avisos.inmet.gov.br/9"}])
+    assert [a["link"] for a in painel_chuva.avisos_oficiais()] == [None, "https://avisos.inmet.gov.br/9"]

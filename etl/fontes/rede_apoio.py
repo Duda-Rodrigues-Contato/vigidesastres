@@ -24,11 +24,12 @@ from etl.destinos.base import Carga
 LAT_MIN, LAT_MAX = -8.20, -7.90
 LON_MIN, LON_MAX = -35.05, -34.80
 
-# tipo -> (busca, trecho do título, filtro CKAN)
+# tipo -> (busca, trecho do título, filtro CKAN, organizações que publicam)
 BUSCAS = {
-    "abrigo": ("abrigos", "abrigos", None),
-    "escola": ("unidades educacionais", "unidades educacionais", None),
-    "cras": ("*:*", "assist", "tags:CREAS"),
+    "abrigo": ("abrigos", "abrigos", None, {"secretaria-executiva-de-defesa-civil"}),
+    "escola": ("unidades educacionais", "unidades educacionais", None, {"secretaria-de-educacao"}),
+    "cras": ("*:*", "assist", "tags:CREAS", {"secretaria-de-assistencia-social-e-combate-a-fome",
+                                              "secretaria-de-desenvolvimento-social-e-direitos-humanos"}),
 }
 
 
@@ -105,8 +106,8 @@ class RedeApoio(Conector):
     def extrair(self):
         """{tipo: {fonte, recurso, linhas}}. Um tipo que falta não derruba os outros."""
         bruto = {}
-        for tipo, (busca, trecho, filtro) in BUSCAS.items():
-            pacote = dataset_por_titulo(busca, trecho, filtro)
+        for tipo, (busca, trecho, filtro, organizacoes) in BUSCAS.items():
+            pacote = dataset_por_titulo(busca, trecho, filtro, organizacoes=organizacoes)
             csvs = [r for r in (pacote or {}).get("resources", []) if (r.get("format") or "").upper() == "CSV"]
             if not csvs:
                 print(f"  [{self.nome}] {tipo}: dataset ou CSV não encontrado no portal")

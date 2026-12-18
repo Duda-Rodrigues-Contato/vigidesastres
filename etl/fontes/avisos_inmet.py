@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from html import unescape
 
-from dominio.avisos import nivel, vale_para_recife
+from dominio.avisos import link_seguro, nivel, vale_para_recife
 from etl.base import Conector
 from etl.comum.http import get_bytes
 from etl.destinos.base import Carga
@@ -56,7 +56,7 @@ def ler_feed(xml):
             "fim": _hora(campos.get("Fim")),
             "descricao": campos.get("Descrição"),
             "areas": [a.strip() for a in area.split(",") if a.strip()],
-            "link": campos.get("Link Gráfico") or item.findtext("link"),
+            "link": link_seguro(campos.get("Link Gráfico") or item.findtext("link")),
         })
     return avisos
 

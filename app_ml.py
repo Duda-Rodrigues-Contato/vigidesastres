@@ -5,8 +5,11 @@ Separado do site em Django: é para apresentar o modelo, não para a equipe da V
 Antes de abrir:
     python -m ml.demanda                         avaliação (gera analises/ml/saida/demanda_avaliacao.joblib)
     python -m ml.demanda --salvar --ate-ano 2023 modelo para o simulador (não viu 2024)
-Abrir:
-    streamlit run app_ml.py
+Abrir (da raiz do repositório, para valer o .streamlit/config.toml):
+    streamlit run app_ml.py --server.address 127.0.0.1
+
+O painel não tem login e o simulador grava no MongoDB, por isso só escuta em 127.0.0.1 (localhost).
+Não exponha a porta 8501 para a rede nem rode com --server.address 0.0.0.0.
 """
 
 from datetime import date

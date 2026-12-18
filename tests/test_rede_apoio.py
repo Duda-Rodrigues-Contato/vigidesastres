@@ -16,7 +16,7 @@ TABELAS = {
 
 
 def _portal(monkeypatch):
-    def pacote(busca, trecho, filtro=None):
+    def pacote(busca, trecho, filtro=None, organizacoes=None):
         if busca == "*:*":
             return None                                   # CRAS fora do ar: não derruba o resto
         return {"title": f"Dataset {busca}", "resources": [{"format": "CSV", "name": "2024", "url": busca}]}

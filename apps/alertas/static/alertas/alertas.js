@@ -75,7 +75,7 @@ async function mudarStatus(id, status) {
     body: JSON.stringify({status})
   });
   if (r.ok) location.reload();
-  else alert('Não foi possível mudar o status.');
+  else alert((await r.json().catch(() => ({}))).erro || 'Não foi possível mudar o status.');
 }
 
 lucide.createIcons();

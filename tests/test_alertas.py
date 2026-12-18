@@ -75,7 +75,9 @@ def test_telas_emitem_cookie_csrf_e_post_passa_com_o_token():
     """O JS lê o cookie csrftoken; sem ele, os POSTs levam 403 no navegador."""
     from django.contrib.auth import get_user_model
     from django.test import Client
+    from django.contrib.auth.models import Group
     usuario = get_user_model().objects.create_user("csrf@sentinela.local", password="Senha-de-teste-123")
+    usuario.groups.add(Group.objects.get(name="Equipe de resposta"))
     navegador = Client(enforce_csrf_checks=True)  # o client padrão ignora CSRF e esconde o problema
     navegador.force_login(usuario)  # o site exige login
     a = _alerta()
@@ -114,3 +116,29 @@ def test_gera_alerta_de_calor_por_distrito(monkeypatch):
     calor = Alerta.objects.filter(tipo="Calor")
     assert [(a.distrito, a.nivel) for a in calor] == [("DS VI", "MÉDIO")]
     assert "36 °C" in calor[0].motivo and "5 h acima de 32 °C" in calor[0].motivo
+
+
+def test_quem_nao_e_da_equipe_de_resposta_so_le(django_user_model):
+    from django.test import Client
+    leitor = django_user_model.objects.create_user("leitor@sentinela.local", password="Senha-de-teste-123")
+    navegador = Client()
+    navegador.force_login(leitor)
+    a = _alerta()
+    assert navegador.get("/alertas/").status_code == 200
+    r = navegador.post(f"/api/alertas/{a.id}/status/", {"status": "encerrado"}, content_type="application/json")
+    assert r.status_code == 403 and "permissão" in r.json()["erro"]
+    a.refresh_from_db()
+    assert a.status == "aberto"
+    r = navegador.post("/api/acoes/", {"name": "Falsa", "district": "DS V", "date": "2026-01-01",
+                                       "status": "Em andamento"}, content_type="application/json")
+    assert r.status_code == 403 and not AcaoResposta.objects.exists()
+
+
+def test_mudanca_registra_quem_fez(client):
+    a = _alerta()
+    client.post(f"/api/alertas/{a.id}/status/", {"status": "monitorando"}, content_type="application/json")
+    a.refresh_from_db()
+    assert a.atualizado_por == "teste@sentinela.local"
+    client.post("/api/acoes/", {"name": "Vistoria", "district": "DS V", "date": "2026-01-01",
+                                "status": "Em andamento"}, content_type="application/json")
+    assert AcaoResposta.objects.get().responsavel == "teste@sentinela.local"

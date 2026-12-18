@@ -65,6 +65,7 @@
       {% include "core/auth/_campo.html" with campo=form.cargo icone="briefcase" %}
       {% include "core/auth/_campo.html" with campo=form.unidade icone="building-2" %}
       {% include "core/auth/_campo.html" with campo=form.telefone icone="phone" %}
+      {% include "core/auth/_campo.html" with campo=form.senha_atual icone="lock" senha=1 %}
     </div>
     <div class="mt-8 flex justify-end gap-2 border-t border-slate-100 pt-5">
       <a href="{% url 'dashboard' %}" class="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</a>

@@ -1,13 +1,15 @@
 """Página inicial e telas de acesso (entrar, criar conta, recuperar senha, minha conta)."""
 
 from django.contrib import messages
-from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.hashers import make_password
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
 
+from . import limites
 from .forms import AlterarSenhaForm, CadastroForm, ContaForm, EntrarForm, NovaSenhaForm, RecuperarSenhaForm
 
 
@@ -35,11 +37,22 @@ def cadastro(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
     form = CadastroForm(request.POST or None)
+    if request.method == "POST" and limites.cadastro_bloqueado(request):
+        messages.error(request, "Muitos cadastros feitos desta rede. Tente de novo mais tarde.")
+        return render(request, "core/auth/cadastro.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
-        usuario = form.save()
-        login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
-        messages.success(request, f"Conta criada com sucesso. Bem-vindo(a) ao Sentinela, {usuario.first_name}!")
-        return redirect("dashboard")
+        limites.registrar_cadastro(request)
+        # Não entra logado: a conta fica inativa até a coordenação aprovar no /admin/.
+        # E-mail já cadastrado: mesma resposta, sem criar nada (não revela quem tem conta).
+        if form.email_ja_existe:
+            make_password(form.cleaned_data["senha1"])  # gasta o mesmo tempo do cadastro de verdade
+        else:
+            form.save()
+        nome = form.cleaned_data["nome"].split()[0]
+        messages.success(request, f"Cadastro recebido, {nome}. Se este e-mail ainda não tinha conta, você poderá "
+                                  "entrar assim que a coordenação aprovar o acesso. Se já tinha, entre com a "
+                                  "sua senha (ou use \"Esqueci a senha\", se a conta já foi aprovada).")
+        return redirect("login")
     return render(request, "core/auth/cadastro.html", {"form": form})
 
 

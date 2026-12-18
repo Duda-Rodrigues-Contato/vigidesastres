@@ -107,8 +107,27 @@ if os.getenv("PYTEST_VERSION"):
     # hash rápido só nos testes: cada teste cria um usuário logado
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+# HTTPS em produção (DEBUG=0): cookies só por HTTPS, redireciona http -> https e liga o HSTS.
+# Atrás de um proxy que termina o TLS (Render, Railway, nginx...), defina PROXY_HTTPS=1 para o
+# Django confiar no cabeçalho X-Forwarded-Proto. Para desligar o redirecionamento (o proxy já faz),
+# SSL_REDIRECT=0.
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.getenv("SSL_REDIRECT", "1").lower() in ("1", "true", "yes")
+    SECURE_HSTS_SECONDS = int(os.getenv("HSTS_SEGUNDOS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    if os.getenv("PROXY_HTTPS", "").lower() in ("1", "true", "yes"):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_HTTPONLY = True
+# Atrás de proxy, o limite de tentativas (apps/core/limites.py) usa o IP do X-Forwarded-For
+CONFIAR_X_FORWARDED_FOR = os.getenv("PROXY_HTTPS", "").lower() in ("1", "true", "yes")
+
 # Login: todo o sistema exige conta (apps/core cuida das telas de acesso)
 LOGIN_URL = "login"
+# limite de tentativas de login (apps/core/limites.py): vale para o /entrar/ e para o /admin/
+AUTHENTICATION_BACKENDS = ["apps.core.limites.BackendComLimite"]
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
 
