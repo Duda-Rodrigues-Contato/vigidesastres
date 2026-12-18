@@ -1,4 +1,5 @@
-# Só para desenvolvimento: rodar os testes
+# Desenvolvimento: tudo (site + ETL + ML) e as ferramentas de teste
+-r requirements-etl.txt
 pytest
 mongomock
 pytest-django

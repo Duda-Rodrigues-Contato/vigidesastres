@@ -219,9 +219,9 @@ def test_alterar_senha_mantem_logado(anonimo, maria):
 
 
 def test_bloqueio_acaba_15_minutos_depois_da_primeira_falha(anonimo, maria, monkeypatch):
-    from django.core.cache.backends import locmem
+    from apps.core import limites
     agora = [1_000_000.0]
-    monkeypatch.setattr(locmem.time, "time", lambda: agora[0])
+    monkeypatch.setattr(limites, "_agora", lambda: agora[0])
     for _ in range(5):
         anonimo.post("/entrar/", {"username": "maria@recife.pe.gov.br", "password": "errada"})
     agora[0] += 14 * 60  # continuar errando perto do fim não estica o bloqueio
@@ -237,3 +237,23 @@ def test_ip_atras_de_proxy_vem_do_ultimo_x_forwarded_for(settings, rf):
     assert limites._ip(pedido) == "10.0.0.1"
     settings.CONFIAR_X_FORWARDED_FOR = True
     assert limites._ip(pedido) == "200.1.1.1"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_limite_funciona_com_o_cache_no_banco_de_producao(anonimo, maria, settings, monkeypatch):
+    """Em produção o cache é o DatabaseCache: o bloqueio vale e a janela não renova a cada falha."""
+    from django.core.cache import caches
+    from django.core.management import call_command
+    from apps.core import limites
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                                   "LOCATION": "cache_teste"}}
+    assert "DatabaseCache" in type(caches["default"]).__name__
+    call_command("createcachetable", verbosity=0)
+    agora = [1_000_000.0]
+    monkeypatch.setattr(limites, "_agora", lambda: agora[0])
+    for _ in range(5):
+        anonimo.post("/entrar/", {"username": "maria@recife.pe.gov.br", "password": "errada"})
+    r = anonimo.post("/entrar/", {"username": "maria@recife.pe.gov.br", "password": "Chuva-Forte-2026"})
+    assert "Muitas tentativas" in r.content.decode()
+    agora[0] += 16 * 60
+    assert anonimo.post("/entrar/", {"username": "maria@recife.pe.gov.br", "password": "Chuva-Forte-2026"}).status_code == 302

@@ -4,7 +4,7 @@ for a in .venv/Scripts/activate .venv/bin/activate venv/Scripts/activate venv/bi
   if [ -f "$a" ]; then source "$a"; break; fi
 done
 command -v python >/dev/null || { echo "Python não encontrado: crie o ambiente virtual (veja o README)"; exit 1; }
-python -c "import django" 2>/dev/null || { echo "Django não instalado neste ambiente: rode pip install -r requirements.txt"; exit 1; }
+python -c "import django" 2>/dev/null || { echo "Django não instalado neste ambiente: rode pip install -r requirements-etl.txt"; exit 1; }
 git pull || echo "aviso: git pull falhou, seguindo com o código local"
 # coletas do dia (o CEMADEN leva ~3 min pelo limite de requisições).
 # Se uma fonte falhar, o servidor sobe mesmo assim com os dados anteriores.

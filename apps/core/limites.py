@@ -1,8 +1,8 @@
 """Limite de tentativas: login (no /entrar/ e no /admin/) e cadastro.
 
-Contadores no cache do Django. Com um processo só (runserver) o cache em memória basta;
-em produção com vários processos, configure um cache compartilhado (Redis, banco) em CACHES,
-senão cada processo conta sozinho.
+Contadores no cache do Django, que em produção fica no próprio banco (CACHES em settings.py):
+assim todos os processos e instâncias (na Vercel, cada requisição pode cair numa diferente)
+somam no mesmo contador.
 
 O IP vem de REMOTE_ADDR. Atrás de um proxy (PROXY_HTTPS=1), todos chegariam com o IP do
 proxy; então o IP é o último item do X-Forwarded-For, o que o próprio proxy acrescentou
@@ -12,6 +12,8 @@ A janela é fixa: o bloqueio acaba 15 minutos depois da primeira falha, mesmo qu
 continue errando a senha. Um atacante ainda consegue bloquear uma conta por 15 minutos de
 cada vez: é o preço do bloqueio por conta.
 """
+
+import time
 
 from django.conf import settings
 from django.contrib.auth.backends import ModelBackend
@@ -44,22 +46,35 @@ def _chave_ip(request):
     return f"login:ip:{_ip(request)}"
 
 
+def _agora():
+    return time.time()
+
+
+def _contagem(chave):
+    valor = cache.get(chave)
+    if not valor or valor["ate"] <= _agora():
+        return 0
+    return valor["n"]
+
+
 def _somar(chave, janela):
-    # janela fixa: o add cria o contador com o prazo; o incr soma sem renovar o prazo
-    if not cache.add(chave, 1, janela):
-        try:
-            cache.incr(chave)
-        except ValueError:  # expirou entre o add e o incr
-            cache.add(chave, 1, janela)
+    # Janela fixa: o prazo ("ate") nasce na primeira falha e é regravado igual a cada soma.
+    # (O incr do cache em banco regrava com o prazo padrão, por isso o contador guarda o próprio.)
+    agora = _agora()
+    valor = cache.get(chave)
+    if not valor or valor["ate"] <= agora:
+        valor = {"n": 0, "ate": agora + janela}
+    valor["n"] += 1
+    cache.set(chave, valor, max(1, int(valor["ate"] - agora) + 1))
 
 
 def login_bloqueado(request, identificador):
-    return (cache.get(_chave_conta(identificador), 0) >= MAX_FALHAS_POR_CONTA
-            or cache.get(_chave_ip(request), 0) >= MAX_FALHAS_POR_IP)
+    return (_contagem(_chave_conta(identificador)) >= MAX_FALHAS_POR_CONTA
+            or _contagem(_chave_ip(request)) >= MAX_FALHAS_POR_IP)
 
 
 def cadastro_bloqueado(request):
-    return cache.get(f"cadastro:ip:{_ip(request)}", 0) >= MAX_CADASTROS_POR_IP
+    return _contagem(f"cadastro:ip:{_ip(request)}") >= MAX_CADASTROS_POR_IP
 
 
 def registrar_cadastro(request):

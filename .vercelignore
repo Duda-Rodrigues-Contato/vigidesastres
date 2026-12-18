@@ -1,0 +1,16 @@
+# Fica fora do pacote do site na Vercel (ETL, análises, ML e testes rodam fora dela)
+.venv/
+.env
+db.sqlite3
+analises/
+data/
+docs/
+ml/
+scripts/
+tests/
+.streamlit/
+app_ml.py
+aplicar_*.py
+rodar_*.sh
+iniciar.sh
+staticfiles/

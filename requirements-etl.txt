@@ -1,0 +1,16 @@
+# Coletas (python -m etl), análises e o painel de ML (streamlit). Não vai para a Vercel.
+-r requirements.txt
+requests
+pyproj
+ftfy
+utide
+pandas
+pyarrow
+scikit-learn
+matplotlib
+xgboost
+cdsapi
+xarray
+netCDF4
+streamlit
+plotly

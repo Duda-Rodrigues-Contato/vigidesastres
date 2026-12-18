@@ -15,6 +15,7 @@ from pathlib import Path
 import os
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -26,15 +27,37 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
+def _lista(nome):
+    return [h.strip() for h in os.getenv(nome, '').split(',') if h.strip()]
+
+
+# Na Vercel (ela define VERCEL=1, com "Enable access to System Environment Variables" ligado)
+NA_VERCEL = os.getenv("VERCEL") == "1"
+
+SECRET_KEY_DE_DESENVOLVIMENTO = 'django-insecure-dev-only'
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only')
+SECRET_KEY = os.getenv('SECRET_KEY', SECRET_KEY_DE_DESENVOLVIMENTO)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-# Local: ligado por padrão. Em produção, defina DEBUG=0 no .env.
-DEBUG = os.getenv('DEBUG', '1').lower() in ('1', 'true', 'yes')
+# Local: ligado por padrão. Na Vercel: desligado por padrão. Em outro servidor, defina DEBUG=0.
+DEBUG = os.getenv('DEBUG', '0' if NA_VERCEL else '1').lower() in ('1', 'true', 'yes')
 
 # Em produção: ALLOWED_HOSTS=meu-dominio.com,outro.com (separados por vírgula)
-ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h.strip()]
+ALLOWED_HOSTS = _lista('ALLOWED_HOSTS')
+# Na Vercel, os endereços do próprio deploy (produção, branch e o desta versão) entram sozinhos
+ALLOWED_HOSTS += [h for h in (os.getenv("VERCEL_PROJECT_PRODUCTION_URL"), os.getenv("VERCEL_BRANCH_URL"),
+                              os.getenv("VERCEL_URL")) if h]
+# Formulários vindos de outro domínio seu (ex.: https://painel.recife.pe.gov.br), se houver
+CSRF_TRUSTED_ORIGINS = _lista('CSRF_TRUSTED_ORIGINS')
+
+# Produção sem configuração essencial não sobe: melhor falhar no deploy do que rodar inseguro.
+if not DEBUG and not os.getenv("PYTEST_VERSION"):
+    if SECRET_KEY == SECRET_KEY_DE_DESENVOLVIMENTO or len(SECRET_KEY) < 40:
+        raise ImproperlyConfigured("Defina SECRET_KEY (longa e secreta) nas variáveis de ambiente de produção.")
+    if not os.getenv("DATABASE_URL"):
+        raise ImproperlyConfigured("Defina DATABASE_URL (Postgres/Neon): em produção não há SQLite.")
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured("Defina ALLOWED_HOSTS com o domínio do site.")
 
 
 # Application definition
@@ -101,16 +124,23 @@ DATABASES = {
 }
 
 
+# Cache no próprio banco: compartilhado entre os processos/instâncias (na Vercel, cada requisição
+# pode cair numa instância diferente). Guarda os contadores do limite de login (apps/core/limites.py).
+# A tabela é criada pela migração core/0002 (python manage.py migrate).
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_sentinela"}}
+
 # Nos testes, banco SQLite em memória: nunca toca no Neon
 if os.getenv("PYTEST_VERSION"):
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     # hash rápido só nos testes: cada teste cria um usuário logado
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # HTTPS em produção (DEBUG=0): cookies só por HTTPS, redireciona http -> https e liga o HSTS.
-# Atrás de um proxy que termina o TLS (Render, Railway, nginx...), defina PROXY_HTTPS=1 para o
-# Django confiar no cabeçalho X-Forwarded-Proto. Para desligar o redirecionamento (o proxy já faz),
-# SSL_REDIRECT=0.
+# Atrás de um proxy que termina o TLS (Vercel, Render, nginx...), o Django precisa confiar no
+# cabeçalho X-Forwarded-Proto, senão o redirecionamento para https entra em loop. Na Vercel isso
+# é automático; em outro proxy, defina PROXY_HTTPS=1. Para desligar o redirecionamento, SSL_REDIRECT=0.
+ATRAS_DE_PROXY = NA_VERCEL or os.getenv("PROXY_HTTPS", "").lower() in ("1", "true", "yes")
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -118,11 +148,12 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.getenv("HSTS_SEGUNDOS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
-    if os.getenv("PROXY_HTTPS", "").lower() in ("1", "true", "yes"):
+    if ATRAS_DE_PROXY:
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_HTTPONLY = True
 # Atrás de proxy, o limite de tentativas (apps/core/limites.py) usa o IP do X-Forwarded-For
-CONFIAR_X_FORWARDED_FOR = os.getenv("PROXY_HTTPS", "").lower() in ("1", "true", "yes")
+# (a Vercel sobrescreve esse cabeçalho com o IP real do cliente)
+CONFIAR_X_FORWARDED_FOR = ATRAS_DE_PROXY
 
 # Login: todo o sistema exige conta (apps/core cuida das telas de acesso)
 LOGIN_URL = "login"
