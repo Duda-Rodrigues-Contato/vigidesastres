@@ -1,0 +1,91 @@
+# Coletas diárias, automáticas: faz no GitHub o que o iniciar.sh fazia no computador de alguém.
+# Grava nos mesmos bancos que o site lê (MongoDB Atlas e PostgreSQL/Neon).
+#
+# Precisa, em Settings › Secrets and variables › Actions › Secrets:
+#   MONGO_URI, DATABASE_URL, CEMADEN_EMAIL, CEMADEN_SENHA
+# Opcional, em Variables: MONGO_BANCO (padrão: Recife)
+# O MongoDB Atlas precisa aceitar conexões de fora (o GitHub não tem IP fixo).
+#
+# Para rodar na hora: aba Actions › Coletas diárias › Run workflow
+# (dá para escolher as fontes, por exemplo "--frequencia anual").
+
+name: Coletas diárias
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # todo dia às 06:00 de Recife (09:00 UTC); o GitHub pode atrasar alguns minutos
+  workflow_dispatch:
+    inputs:
+      fontes:
+        description: "Fontes ou opções do python -m etl (vazio = as diárias + InfoDengue)"
+        required: false
+        default: ""
+
+# uma execução por vez: se a anterior ainda estiver rodando, esta espera
+concurrency:
+  group: coletas
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MONGO_URI: ${{ secrets.MONGO_URI }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CEMADEN_EMAIL: ${{ secrets.CEMADEN_EMAIL }}
+      CEMADEN_SENHA: ${{ secrets.CEMADEN_SENHA }}
+      MONGO_BANCO: ${{ vars.MONGO_BANCO || 'Recife' }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-etl.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements-etl.txt
+
+      - name: Conferir segredos
+        run: |
+          for nome in MONGO_URI DATABASE_URL CEMADEN_EMAIL CEMADEN_SENHA; do
+            [ -n "${!nome}" ] || { echo "::error::Falta o segredo $nome (Settings › Secrets and variables › Actions)"; exit 1; }
+          done
+
+      # Uma fonte que falha não impede as outras nem os alertas; o job só fica vermelho no final.
+      - name: Coletar as fontes
+        id: etl
+        continue-on-error: true
+        env:
+          FONTES: ${{ inputs.fontes }}
+        run: |
+          if [ -n "$FONTES" ]; then
+            python -m etl $FONTES
+          else
+            python -m etl mare cemaden previsao avisos_inmet infodengue
+          fi
+
+      - name: Aplicar migrações do banco
+        run: python manage.py migrate --noinput
+
+      - name: Gerar os alertas do dia
+        run: python manage.py gerar_alertas
+
+      - name: Previsão de demanda da semana (Calendário)
+        run: |
+          python -m ml.demanda --salvar
+          python -m ml.demanda --prever
+
+      - name: Resultado das coletas
+        if: steps.etl.outcome == 'failure'
+        run: |
+          echo "::error::Alguma fonte falhou na coleta (veja o passo 'Coletar as fontes' e a coleção etl_execucoes)."
+          exit 1
